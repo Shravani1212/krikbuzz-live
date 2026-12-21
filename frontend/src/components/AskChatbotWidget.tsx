@@ -115,8 +115,17 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
           <div className="flex-1 space-y-3 overflow-y-auto bg-cardSubtle/40 p-3.5">
             {messages.length === 0 && !asking && (
               <div className="space-y-3">
-                <div className="kb-card rounded-2xl p-3 text-xs leading-relaxed text-muted">
-                  Ask me about scores, top scorers, wickets, overs, boundaries, partnerships, or bowling figures.
+                <div className="kb-card overflow-hidden rounded-2xl p-3 text-center text-xs leading-relaxed text-muted">
+                  <img
+                    src="/images/corner-art.svg"
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="mx-auto mb-2 h-24 w-36 select-none object-contain"
+                  />
+                  <p>
+                    Ask me about scores, top scorers, wickets, overs, boundaries, partnerships, or bowling figures.
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5" aria-label="Suggested questions">
                   {SUGGESTIONS.map((s) => (

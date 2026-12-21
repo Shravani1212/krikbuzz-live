@@ -120,15 +120,15 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
           </div>
         </div>
 
-        <div className="mt-6 text-center">
-          <div
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full text-white shadow-soft"
-            style={{ background: 'linear-gradient(135deg, var(--btn-from), var(--btn-to))' }}
-            aria-hidden="true"
-          >
-            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="2 12 6 12 9 4 14 20 17 12 22 12" />
-            </svg>
+        <div className="mt-5 text-center">
+          <div className="mx-auto flex h-28 w-44 items-center justify-center overflow-hidden rounded-2xl border border-line bg-cardSubtle/70 p-2 shadow-soft">
+            <img
+              src="/images/corner-art.svg"
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="h-full w-full select-none object-contain"
+            />
           </div>
           <h2 id="auth-dialog-title" className="mt-3 text-xl font-extrabold text-fg">
             {mode === 'login' ? 'Welcome Back' : 'Join Krikbuzz Live'}

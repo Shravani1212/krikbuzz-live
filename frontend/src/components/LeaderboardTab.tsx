@@ -58,6 +58,7 @@ export function LeaderboardTab({
 
       {entries.length === 0 ? (
         <EmptyState
+          illustration="corner"
           title="Leaderboard is empty"
           description="Be the first to predict the next over and claim the #1 spot."
         />

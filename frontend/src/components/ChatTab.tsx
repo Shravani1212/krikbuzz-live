@@ -110,6 +110,7 @@ export function ChatTab({
       >
         {messages.length === 0 ? (
           <EmptyState
+            illustration="ball"
             title="Chat is quiet"
             description="Start the match banter — keep it lively and respectful!"
           />

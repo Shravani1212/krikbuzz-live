@@ -54,9 +54,37 @@ export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-export function EmptyState({ title, description }: { title: string; description: string }) {
+const EMPTY_ART: Record<
+  'stumps' | 'bat' | 'ball' | 'corner',
+  { src: string; className: string }
+> = {
+  stumps: { src: '/images/stumps.svg', className: 'h-20 w-16' },
+  bat: { src: '/images/bat.svg', className: 'h-20 w-10 rotate-[22deg]' },
+  ball: { src: '/images/cricket-ball.svg', className: 'h-16 w-16' },
+  corner: { src: '/images/corner-art.svg', className: 'h-28 w-36' },
+};
+
+export function EmptyState({
+  title,
+  description,
+  illustration,
+}: {
+  title: string;
+  description: string;
+  illustration?: 'stumps' | 'bat' | 'ball' | 'corner';
+}) {
+  const art = illustration ? EMPTY_ART[illustration] : null;
   return (
     <div className="rounded-card border border-dashed border-line bg-card/70 p-8 text-center shadow-soft">
+      {art && (
+        <img
+          src={art.src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={`mx-auto mb-3 select-none object-contain opacity-90 drop-shadow-sm ${art.className}`}
+        />
+      )}
       <p className="text-base font-bold text-fg">{title}</p>
       <p className="mt-1 text-sm text-muted">{description}</p>
     </div>

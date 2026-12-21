@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { AskChatbotWidget } from './components/AskChatbotWidget';
 import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
-import { PitchGraphic } from './components/CricketAssets';
+import { CricketBall, PitchGraphic } from './components/CricketAssets';
 import { LeaderboardTab } from './components/LeaderboardTab';
 import { getBallChipMeta, LiveFeed } from './components/LiveFeed';
 import { MatchCharts } from './components/MatchCharts';
@@ -111,11 +111,21 @@ export function App() {
   };
 
   return (
-    <div className="kb-theme-transition flex min-h-screen w-full flex-col text-fg">
+    <div className="kb-theme-transition relative flex min-h-screen w-full flex-col text-fg">
+      {/* Subtle ambient corner artwork behind content (no overflow, no clicks) */}
+      <img
+        src="/images/corner-art.svg"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none fixed bottom-0 left-0 -z-10 w-64 select-none object-contain opacity-[0.16] dark:opacity-[0.2] sm:w-80 lg:w-96"
+      />
+
       {/* Top full-width brand bar */}
       <header className="w-full px-4 pb-1 pt-3 md:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
+            <CricketBall size={26} className="drop-shadow-sm" />
             <h1 className="kb-brand-gradient truncate text-lg font-extrabold tracking-tight sm:text-2xl">
               Krikbuzz Live
             </h1>
@@ -321,7 +331,10 @@ export function App() {
       </main>
 
       <footer className="flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-20 pt-4 text-xs font-medium text-muted md:px-6 lg:px-8 sm:pb-6">
-        <span>Krikbuzz Live</span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-fg">
+          <CricketBall size={16} />
+          Krikbuzz Live
+        </span>
         <ConnectionPill status={status} />
       </footer>
 

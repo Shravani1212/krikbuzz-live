@@ -108,6 +108,7 @@ export function LiveFeed({
   if (gameBalls.length === 0) {
     return (
       <EmptyState
+        illustration="stumps"
         title="No balls bowled yet"
         description="Stay right here — deliveries will appear live the instant the first ball is bowled."
       />

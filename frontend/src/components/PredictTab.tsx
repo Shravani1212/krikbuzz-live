@@ -165,8 +165,15 @@ export function PredictTab({
 
   return (
     <div className="space-y-5">
-      <section className="kb-card rounded-panel p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="kb-card relative overflow-hidden rounded-panel p-5 sm:p-6">
+        <img
+          src="/images/corner-art.svg"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="pointer-events-none absolute -right-6 -top-4 hidden w-44 select-none object-contain opacity-20 dark:opacity-25 sm:block"
+        />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-extrabold text-fg">Predict the Next Over</h2>
             <p className="mt-0.5 text-xs text-muted">
@@ -206,7 +213,7 @@ export function PredictTab({
         )}
 
         {targetOverInfo.over !== null && (
-          <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="relative z-10 mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
             {BUCKETS.map((b) => {
               const chosen = existingForTarget?.bucket === b.value;
               const disabled = Boolean(existingForTarget) || submittingBucket !== null;
@@ -284,6 +291,7 @@ export function PredictTab({
           <ErrorState message={error} onRetry={loadHistory} />
         ) : predictions.length === 0 ? (
           <EmptyState
+            illustration="bat"
             title="No predictions yet"
             description="Pick a runs bucket above before the next over starts."
           />

@@ -2,38 +2,15 @@ import type { CSSProperties } from 'react';
 
 export function CricketBall({ size = 24, className = '' }: { size?: number; className?: string }) {
   return (
-    <svg
+    <img
+      src="/images/cricket-ball.svg"
+      alt=""
       width={size}
       height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
+      draggable={false}
       aria-hidden="true"
-    >
-      <defs>
-        <radialGradient id="kb-ball-grad" cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#f87171" />
-          <stop offset="50%" stopColor="#dc2626" />
-          <stop offset="100%" stopColor="#7f1d1d" />
-        </radialGradient>
-      </defs>
-      <circle cx="16" cy="16" r="14" fill="url(#kb-ball-grad)" />
-      <path
-        d="M8 6.5C13 11.5 13 20.5 8 25.5"
-        stroke="#fef3c7"
-        strokeWidth="1.6"
-        strokeDasharray="2.2 2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M24 6.5C19 11.5 19 20.5 24 25.5"
-        stroke="#fef3c7"
-        strokeWidth="1.6"
-        strokeDasharray="2.2 2"
-        strokeLinecap="round"
-      />
-      <ellipse cx="11.5" cy="10" rx="3" ry="1.8" fill="#ffffff" opacity="0.28" transform="rotate(-25 11.5 10)" />
-    </svg>
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+    />
   );
 }
 
@@ -46,6 +23,20 @@ export function Stumps({
   scattered?: boolean;
   className?: string;
 }) {
+  if (!scattered) {
+    return (
+      <img
+        src="/images/stumps.svg"
+        alt=""
+        width={size}
+        height={size}
+        draggable={false}
+        aria-hidden="true"
+        className={`inline-block shrink-0 select-none object-contain ${className}`}
+      />
+    );
+  }
+
   return (
     <svg
       width={size}
@@ -128,20 +119,15 @@ export function Stumps({
 
 export function Bat({ size = 24, className = '' }: { size?: number; className?: string }) {
   return (
-    <svg
+    <img
+      src="/images/bat.svg"
+      alt=""
       width={size}
       height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
+      draggable={false}
       aria-hidden="true"
-    >
-      <g transform="rotate(35 16 16)">
-        <rect x="14.2" y="2" width="3.6" height="9" rx="1.6" fill="#4f46e5" />
-        <path d="M13 11h6l1 17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2l1-17Z" fill="#f3d299" stroke="#92400e" strokeWidth="1" />
-        <line x1="16" y1="11.5" x2="16" y2="28" stroke="#b45309" strokeWidth="0.9" opacity="0.55" />
-      </g>
-    </svg>
+      className={`inline-block shrink-0 rotate-[24deg] select-none object-contain ${className}`}
+    />
   );
 }
 

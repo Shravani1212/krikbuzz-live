@@ -95,8 +95,15 @@ export function ScoreboardHeader({
         </div>
 
         {/* Full broadcast scoreboard (tablet & desktop >= 768px) */}
-        <div className="hidden md:block">
-          <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-1.5">
+        <div className="relative hidden overflow-hidden md:block">
+          <img
+            src="/images/corner-art.svg"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="pointer-events-none absolute -bottom-8 -right-6 hidden w-56 select-none object-contain opacity-[0.13] dark:opacity-[0.18] lg:block"
+          />
+          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-line px-5 py-1.5">
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               <span className="truncate">
                 Innings {currentInnings} · Game #{match?.gameNumber ?? 1} · {oversLimit} Overs
@@ -105,7 +112,7 @@ export function ScoreboardHeader({
             <ConnectionPill status={status} />
           </div>
 
-          <div className="px-5 py-3">
+          <div className="relative z-10 px-5 py-3">
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
               <div className="flex min-w-0 items-center gap-2.5">
                 <TeamCrest name={teamA} variant="a" size={36} />
@@ -196,9 +203,9 @@ export function ScoreboardHeader({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line bg-cardSubtle/75 px-5 py-1.5 text-xs">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line bg-cardSubtle/75 px-5 py-1.5 text-xs">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <Bat size={15} className="shrink-0" />
+              <Bat size={18} className="shrink-0" />
               {batters.length === 0 ? (
                 <span className="font-medium text-muted">Waiting for first ball</span>
               ) : (
