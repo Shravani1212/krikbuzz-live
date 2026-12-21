@@ -96,14 +96,19 @@ export function ScoreboardHeader({
 
         {/* Full broadcast scoreboard (tablet & desktop >= 768px) */}
         <div className="relative hidden overflow-hidden md:block">
+          {/* Panoramic stadium backdrop with high-contrast scrim */}
           <img
-            src="/images/corner-art.svg"
+            src="/images/stadium-hero.jpg"
             alt=""
             aria-hidden="true"
             draggable={false}
-            className="pointer-events-none absolute -bottom-8 -right-6 hidden w-56 select-none object-contain opacity-[0.13] dark:opacity-[0.18] lg:block"
+            className="pointer-events-none absolute inset-0 h-full w-full scale-[1.06] select-none object-cover object-[50%_58%] opacity-30 dark:opacity-35 dark:brightness-90 dark:saturate-110"
           />
-          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-line px-5 py-1.5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/75 via-white/60 to-white/90 dark:from-[#1e1a3c]/85 dark:via-[#1e1a3c]/68 dark:to-[#1e1a3c]/92"
+          />
+          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-line/80 px-5 py-1.5">
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               <span className="truncate">
                 Innings {currentInnings} · Game #{match?.gameNumber ?? 1} · {oversLimit} Overs

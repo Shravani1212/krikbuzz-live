@@ -121,13 +121,13 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
         </div>
 
         <div className="mt-5 text-center">
-          <div className="mx-auto flex h-28 w-44 items-center justify-center overflow-hidden rounded-2xl border border-line bg-cardSubtle/70 p-2 shadow-soft">
+          <div className="mx-auto h-32 w-32 overflow-hidden rounded-3xl border border-line bg-white shadow-soft dark:bg-[#ece9fb]">
             <img
-              src="/images/corner-art.svg"
+              src="/images/cricket-kit-3d.jpg"
               alt=""
               aria-hidden="true"
               draggable={false}
-              className="h-full w-full select-none object-contain"
+              className="h-full w-full scale-[1.08] select-none object-cover object-center"
             />
           </div>
           <h2 id="auth-dialog-title" className="mt-3 text-xl font-extrabold text-fg">

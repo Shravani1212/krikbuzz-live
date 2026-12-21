@@ -166,29 +166,33 @@ export function PredictTab({
   return (
     <div className="space-y-5">
       <section className="kb-card relative overflow-hidden rounded-panel p-5 sm:p-6">
-        <img
-          src="/images/corner-art.svg"
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-          className="pointer-events-none absolute -right-6 -top-4 hidden w-44 select-none object-contain opacity-20 dark:opacity-25 sm:block"
-        />
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
-          <div>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <h2 className="text-lg font-extrabold text-fg">Predict the Next Over</h2>
             <p className="mt-0.5 text-xs text-muted">
               10 pts exact · 3 pts adjacent bucket · locks on the first delivery (including wides).
             </p>
           </div>
-          {targetOverInfo.over !== null ? (
-            <span className="shrink-0 rounded-full border border-[var(--accent-indigo)]/35 bg-cardSubtle px-3 py-1 text-xs font-bold text-[var(--accent-indigo)] dark:text-[#c5c1ff] tabular-nums">
-              Inn {targetOverInfo.innings} · Over {targetOverInfo.over}
-            </span>
-          ) : (
-            <span className="shrink-0 rounded-full border border-line bg-cardSubtle px-3 py-1 text-xs font-bold text-muted">
-              LOCKED
-            </span>
-          )}
+          <div className="flex shrink-0 items-center gap-3">
+            {targetOverInfo.over !== null ? (
+              <span className="shrink-0 rounded-full border border-[var(--accent-indigo)]/35 bg-cardSubtle px-3 py-1 text-xs font-bold text-[var(--accent-indigo)] dark:text-[#c5c1ff] tabular-nums">
+                Inn {targetOverInfo.innings} · Over {targetOverInfo.over}
+              </span>
+            ) : (
+              <span className="shrink-0 rounded-full border border-line bg-cardSubtle px-3 py-1 text-xs font-bold text-muted">
+                LOCKED
+              </span>
+            )}
+            <div className="hidden h-16 w-16 overflow-hidden rounded-2xl border border-line bg-white shadow-soft sm:block dark:bg-[#ece9fb]">
+              <img
+                src="/images/cricket-kit-3d.jpg"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="h-full w-full scale-[1.08] select-none object-cover object-center"
+              />
+            </div>
+          </div>
         </div>
 
         {!user && (

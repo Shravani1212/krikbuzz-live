@@ -378,6 +378,27 @@
   animation: kbPitchDelivery 600ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 
+@keyframes kbIsoDelivery {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(42px, -22px, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+
+.kb-iso-delivery {
+  animation: kbIsoDelivery 620ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
 /* Moment banner & burst (under 1.5s, GPU transform + opacity only) */
 @keyframes kbMomentBanner {
   0% {

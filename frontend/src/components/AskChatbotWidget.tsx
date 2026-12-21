@@ -115,15 +115,17 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
           <div className="flex-1 space-y-3 overflow-y-auto bg-cardSubtle/40 p-3.5">
             {messages.length === 0 && !asking && (
               <div className="space-y-3">
-                <div className="kb-card overflow-hidden rounded-2xl p-3 text-center text-xs leading-relaxed text-muted">
-                  <img
-                    src="/images/corner-art.svg"
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="mx-auto mb-2 h-24 w-36 select-none object-contain"
-                  />
-                  <p>
+                <div className="kb-card flex items-center gap-3 overflow-hidden rounded-2xl p-3 text-xs leading-relaxed text-muted">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-white shadow-soft dark:bg-[#ece9fb]">
+                    <img
+                      src="/images/cricket-kit-3d.jpg"
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="h-full w-full scale-[1.08] select-none object-cover object-center"
+                    />
+                  </div>
+                  <p className="min-w-0 text-left">
                     Ask me about scores, top scorers, wickets, overs, boundaries, partnerships, or bowling figures.
                   </p>
                 </div>

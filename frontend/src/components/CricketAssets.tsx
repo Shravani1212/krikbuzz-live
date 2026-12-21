@@ -196,7 +196,7 @@ export function TeamCrest({
 }
 
 /**
- * Decorative top-down stadium oval with a 22-yard pitch strip and animated delivery dot.
+ * Decorative isometric stadium oval with animated delivery dot along the pitch strip.
  * Strictly decorative — does NOT encode shot direction or wagon-wheel statistics.
  */
 export function PitchGraphic({
@@ -222,73 +222,20 @@ export function PitchGraphic({
         </span>
       </div>
 
-      <div className="relative h-[140px] w-full overflow-hidden rounded-2xl border border-line lg:h-[150px] lg:max-h-[180px]">
-        <svg viewBox="0 0 540 200" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <radialGradient id="kb-ground-grad" cx="50%" cy="50%" r="60%">
-              <stop offset="0%" stopColor="var(--ground-inner)" />
-              <stop offset="100%" stopColor="var(--ground-outer)" />
-            </radialGradient>
-          </defs>
-          {/* Outfield oval */}
-          <rect width="540" height="200" fill="var(--ground-outer)" />
-          <ellipse cx="270" cy="100" rx="258" ry="90" fill="url(#kb-ground-grad)" />
-          {/* Boundary rope */}
-          <ellipse
-            cx="270"
-            cy="100"
-            rx="246"
-            ry="82"
-            fill="none"
-            stroke="#ffffff"
-            strokeOpacity="0.65"
-            strokeWidth="2"
-            strokeDasharray="6 5"
-          />
-          {/* 30-yard circle */}
-          <ellipse
-            cx="270"
-            cy="100"
-            rx="145"
-            ry="54"
-            fill="none"
-            stroke="#ffffff"
-            strokeOpacity="0.32"
-            strokeWidth="1.4"
-            strokeDasharray="4 6"
-          />
-          {/* 22-yard pitch strip */}
-          <rect x="176" y="83" width="188" height="34" rx="4" fill="#d9b987" stroke="#b08952" strokeWidth="1" />
-          {/* Popping creases */}
-          <line x1="196" y1="81" x2="196" y2="119" stroke="#ffffff" strokeWidth="2" />
-          <line x1="344" y1="81" x2="344" y2="119" stroke="#ffffff" strokeWidth="2" />
-          {/* Bowler end stumps (left) */}
-          <g fill="#f5d08a" stroke="#78350f" strokeWidth="0.6">
-            <rect x="184" y="92" width="2.4" height="16" rx="1" />
-            <rect x="188" y="92" width="2.4" height="16" rx="1" />
-            <rect x="192" y="92" width="2.4" height="16" rx="1" />
-          </g>
-          {/* Batter end stumps (right) */}
-          <g fill="#f5d08a" stroke="#78350f" strokeWidth="0.6">
-            <rect x="345.6" y="92" width="2.4" height="16" rx="1" />
-            <rect x="349.6" y="92" width="2.4" height="16" rx="1" />
-            <rect x="353.6" y="92" width="2.4" height="16" rx="1" />
-          </g>
-          {/* Subtle labels */}
-          <text x="164" y="104" textAnchor="end" fill="#ffffff" fillOpacity="0.78" fontSize="10" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif">
-            BOWL
-          </text>
-          <text x="376" y="104" textAnchor="start" fill="#ffffff" fillOpacity="0.78" fontSize="10" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif">
-            BAT
-          </text>
-        </svg>
+      <div className="relative h-[160px] w-full overflow-hidden rounded-2xl border border-line bg-white shadow-soft lg:h-[175px] lg:max-h-[180px] dark:bg-[#ece9fb]">
+        <img
+          src="/images/stadium-oval.jpg"
+          alt=""
+          draggable={false}
+          className="h-full w-full scale-[1.08] select-none object-cover object-center transition duration-300 dark:brightness-95"
+        />
 
-        {/* Animated ball travelling from bowler's end to batter's end (GPU transform + opacity only) */}
+        {/* Animated ball travelling along the isometric pitch strip (GPU transform + opacity only) */}
         {showDelivery && (
           <span
             key={animationKey}
             style={ballStyle}
-            className="kb-pitch-delivery pointer-events-none absolute left-[35%] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border border-white/80 shadow-md"
+            className="kb-iso-delivery pointer-events-none absolute left-[43%] top-[55%] h-3 w-3 rounded-full border border-white/90 shadow-md"
           />
         )}
       </div>
