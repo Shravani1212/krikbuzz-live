@@ -1,6 +1,7 @@
 package com.krikbuzz.live.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +31,7 @@ public record AppProperties(
             long maxLifetimeMs,
             long leakDetectionThresholdMs
     ) {
+        @ConstructorBinding
         public Database {
             if (maxPoolSize <= 0) maxPoolSize = 15;
             if (minIdle < 0) minIdle = Math.min(5, maxPoolSize);
