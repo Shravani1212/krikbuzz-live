@@ -4,3 +4,6 @@ target/
 *.md
 Dockerfile
 .dockerignore
+**/application-local.yml
+**/application-local.yaml
+**/application-local.properties
