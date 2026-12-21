@@ -3,6 +3,7 @@ package com.krikbuzz.live.simulator;
 import com.krikbuzz.live.common.ApiException;
 import com.krikbuzz.live.config.AppProperties;
 import com.krikbuzz.live.match.*;
+import com.krikbuzz.live.prediction.PredictionService;
 import com.krikbuzz.live.ws.MatchHub;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,7 @@ public class BallSimulator {
     private final ScoreboardService scoreboardService;
     private final TransactionTemplate transactionTemplate;
     private final MatchHub matchHub;
+    private final PredictionService predictionService;
     private final AppProperties props;
 
     // In-memory seq counter per match, lazily initialized from max(seq) and guarded by per-match lock.
@@ -56,12 +58,14 @@ public class BallSimulator {
                          ScoreboardService scoreboardService,
                          TransactionTemplate transactionTemplate,
                          MatchHub matchHub,
+                         PredictionService predictionService,
                          AppProperties props) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.scoreboardService = scoreboardService;
         this.transactionTemplate = transactionTemplate;
         this.matchHub = matchHub;
+        this.predictionService = predictionService;
         this.props = props;
     }
 
@@ -84,27 +88,40 @@ public class BallSimulator {
         ReentrantLock lock = matchLocks.computeIfAbsent(matchId, k -> new ReentrantLock());
         lock.lock();
         try {
-            BallDto dto;
+            StepResult result;
             try {
-                dto = transactionTemplate.execute(status -> doStep(matchId));
+                result = transactionTemplate.execute(status -> doStep(matchId));
             } catch (DataIntegrityViolationException ex) {
                 // UNIQUE(match_id, seq) safety net: resync counter from DB and retry once in a fresh transaction.
                 log.warn("Seq collision for match '{}'; resyncing counter from DB", matchId);
                 seqCounters.put(matchId, ballRepository.findMaxSeqByMatchId(matchId));
-                dto = transactionTemplate.execute(status -> doStep(matchId));
+                result = transactionTemplate.execute(status -> doStep(matchId));
             }
-            if (dto != null) {
-                // Broadcast strictly AFTER commit and never let WS errors disrupt the simulator loop.
+            if (result != null) {
+                BallDto dto = result.dto();
+                // 1. Broadcast the ball FIRST (never throws).
                 matchHub.broadcastBall(matchId, dto);
+                // 2. Then score predictions and broadcast leaderboard if the over/innings ended.
+                if (result.overCompleted()) {
+                    try {
+                        predictionService.scoreOverAndBroadcast(
+                                matchId, dto.gameNumber(), dto.innings(), dto.over());
+                    } catch (Exception ex) {
+                        log.error("Prediction scoring failed after ball seq={} for match {}: {}",
+                                dto.seq(), matchId, ex.getMessage());
+                    }
+                }
+                return dto;
             }
-            return dto;
+            return null;
         } finally {
             lock.unlock();
         }
     }
 
-    private BallDto doStep(String matchId) {
-        Match match = matchRepository.findById(matchId)
+    private StepResult doStep(String matchId) {
+        // Pessimistic write lock serializes delivery inserts against prediction lock checks.
+        Match match = matchRepository.findByIdForUpdate(matchId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND",
                         "Match not found: " + matchId));
 
@@ -198,8 +215,12 @@ public class BallSimulator {
                 newWides,
                 newNoBalls
         );
-        return BallDto.from(ball, updated);
+        boolean sixLegalComplete = delivery.legal() && ballInOver == 6;
+        boolean inningsEnded = newWickets >= 10 || newLegalBalls >= oversLimit * 6;
+        return new StepResult(BallDto.from(ball, updated), sixLegalComplete || inningsEnded);
     }
+
+    private record StepResult(BallDto dto, boolean overCompleted) {}
 
     private Delivery generateDelivery() {
         int roll = ThreadLocalRandom.current().nextInt(100);

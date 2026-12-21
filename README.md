@@ -1,2 +1,17 @@
-# krikbuzz-live
-krikbuzz-live
+# Krikbuzz Live
+
+Real-time cricket match centre with Spring Boot (Java 21), PostgreSQL/Flyway, native WebSockets, predictions & leaderboard.
+
+## Predictions & Over Numbering
+
+- **`over` is 0-indexed** (`0` through `oversPerInnings - 1`), matching the `"over"` field in every `"ball"` REST/WebSocket payload.
+  - Example: in a 20-over innings, the first over is `over: 0` and the last over is `over: 19`.
+- **Allowed buckets:** `"0-5"`, `"6-10"`, `"11+"` (anything else returns HTTP `400`).
+- **Locking:** An over locks as soon as **any** delivery of that over is recorded (including a wide or no-ball), or once the over/innings has finished. Locked/past overs return `409` with `{"code":"OVER_LOCKED"}`.
+- **One prediction per fan per over:** Enforced by `UNIQUE(match_id, game_number, user_id, innings, over_number)` returning `409` with `{"code":"ALREADY_PREDICTED"}`.
+- **Scoring assumption (`"next bucket = adjacent bucket"`):**
+  - Buckets are ordered `0-5` (0) → `6-10` (1) → `11+` (2).
+  - When an over completes (6 legal balls, or innings ends with a partial over), total runs include bat runs **and all extras** for that over.
+  - **10 points** for the exact bucket, **3 points** for an adjacent bucket (`0-5` ↔ `6-10` or `6-10` ↔ `11+`), **0 points** otherwise.
+  - Scoring is idempotent (`points IS NULL` only) and runs **after** the completing ball is broadcast over WebSocket.
+- **Game rollover:** Predictions and the leaderboard are scoped to the match's current `game_number`, while `seq` remains strictly increasing per match forever.
