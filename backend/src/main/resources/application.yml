@@ -1,5 +1,5 @@
 server:
-  port: ${PORT:8080}
+  port: ${PORT:8081}
 
 spring:
   application:
@@ -46,3 +46,10 @@ app:
       title: India XI vs Australia XI (Live Demo)
       team-a: India XI
       team-b: Australia XI
+
+  websocket:
+    send-time-limit-ms: ${WS_SEND_TIME_LIMIT_MS:5000}
+    send-buffer-size-bytes: ${WS_SEND_BUFFER_SIZE_BYTES:65536}
+    replay-cache-size: ${WS_REPLAY_CACHE_SIZE:500}
+    max-session-buffer-size: ${WS_MAX_SESSION_BUFFER_SIZE:500}
+    ping-interval-ms: ${WS_PING_INTERVAL_MS:25000}

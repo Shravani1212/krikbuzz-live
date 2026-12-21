@@ -1,0 +1,235 @@
+package com.krikbuzz.live.ws;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.krikbuzz.live.config.AppProperties;
+import com.krikbuzz.live.match.Ball;
+import com.krikbuzz.live.match.BallDto;
+import com.krikbuzz.live.match.BallRepository;
+import com.krikbuzz.live.match.ExtraType;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class MatchHubTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+
+    private AppProperties testProps(int replayCacheSize, int maxSessionBufferSize) {
+        return new AppProperties(
+                new AppProperties.Database("jdbc:postgresql://localhost:5432/test", "u", "p", 5),
+                new AppProperties.Security("12345678901234567890123456789012", 3600, "a@b.com", "pw"),
+                new AppProperties.Cors("http://localhost:5173"),
+                new AppProperties.Gemini("", "gemini-2.0-flash"),
+                new AppProperties.Simulator(false, 2000, 1500, 20,
+                        new AppProperties.Simulator.DemoMatch("demo", "Demo", "A", "B")),
+                new AppProperties.WebSocket(5000, 65536, replayCacheSize, maxSessionBufferSize, 25000L)
+        );
+    }
+
+    private Ball ballEntity(int seq) {
+        return new Ball("demo", 1, seq, 1, seq / 6, seq % 6,
+                "Kohli", "Starc", 1, 0, ExtraType.NONE, true, false, null, null, Instant.now());
+    }
+
+    private BallDto ballDto(int seq) {
+        return BallDto.from(ballEntity(seq), null, 1_700_000_000_000L + seq);
+    }
+
+    private WebSocketSession mockSession(String id, List<String> sent) throws IOException {
+        WebSocketSession session = mock(WebSocketSession.class);
+        when(session.getId()).thenReturn(id);
+        when(session.isOpen()).thenReturn(true);
+        doAnswer(inv -> {
+            WebSocketMessage<?> msg = inv.getArgument(0);
+            if (msg instanceof TextMessage tm) {
+                sent.add(tm.getPayload());
+            }
+            return null;
+        }).when(session).sendMessage(any(WebSocketMessage.class));
+        return session;
+    }
+
+    private List<String> summarize(List<String> payloads) throws Exception {
+        List<String> out = new ArrayList<>();
+        for (String p : payloads) {
+            JsonNode node = objectMapper.readTree(p);
+            String type = node.path("type").asText();
+            if ("ball".equals(type)) {
+                out.add("ball:" + node.path("seq").asInt());
+            } else {
+                out.add(type + ":" + node.path("text").asText());
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void replayThenLiveOrdersDeduplicatesBallsAndPassesNonBallMessages() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        CountDownLatch replayStarted = new CountDownLatch(1);
+        CountDownLatch releaseReplay = new CountDownLatch(1);
+
+        MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 500)) {
+            @Override
+            List<CachedBall> loadReplayBalls(String matchId, int since) {
+                replayStarted.countDown();
+                try {
+                    assertTrue(releaseReplay.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+                try {
+                    return List.of(
+                            new CachedBall(1, objectMapper.writeValueAsString(ballDto(1))),
+                            new CachedBall(2, objectMapper.writeValueAsString(ballDto(2))),
+                            new CachedBall(3, objectMapper.writeValueAsString(ballDto(3)))
+                    );
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        };
+
+        List<String> sent = Collections.synchronizedList(new ArrayList<>());
+        WebSocketSession session = mockSession("s1", sent);
+
+        ExecutorService exec = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> registerFuture = exec.submit(() -> hub.register("demo", 0, session));
+            assertTrue(replayStarted.await(5, TimeUnit.SECONDS));
+
+            // Live traffic arrives while replay is still in progress (must buffer).
+            hub.broadcastBall("demo", ballDto(2)); // overlap -> skipped after replay
+            hub.broadcastBall("demo", ballDto(3)); // overlap -> skipped after replay
+            hub.broadcast("demo", "{\"type\":\"chat\",\"text\":\"hello\"}"); // non-ball -> pass through
+            hub.broadcastBall("demo", ballDto(4)); // new -> delivered after replay
+
+            releaseReplay.countDown();
+            registerFuture.get(5, TimeUnit.SECONDS);
+        } finally {
+            exec.shutdownNow();
+        }
+
+        // Now LIVE: send duplicate, out-of-order, non-ball, and next ball.
+        hub.broadcastBall("demo", ballDto(4));
+        hub.broadcastBall("demo", ballDto(2));
+        hub.broadcast("demo", "{\"type\":\"leaderboard\",\"text\":\"updated\"}");
+        hub.broadcastBall("demo", ballDto(5));
+
+        assertEquals(
+                List.of("ball:1", "ball:2", "ball:3", "chat:hello", "ball:4", "leaderboard:updated", "ball:5"),
+                summarize(sent)
+        );
+    }
+
+    @Test
+    void broadcastsIdenticalJsonToAllClientsAndEvictsFailingSession() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 0)).thenReturn(List.of());
+        MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 500));
+
+        List<String> sentA = Collections.synchronizedList(new ArrayList<>());
+        List<String> sentB = Collections.synchronizedList(new ArrayList<>());
+        WebSocketSession sA = mockSession("a", sentA);
+        WebSocketSession sB = mockSession("b", sentB);
+        WebSocketSession bad = mock(WebSocketSession.class);
+        when(bad.getId()).thenReturn("bad");
+        when(bad.isOpen()).thenReturn(true);
+        doThrow(new IOException("broken pipe")).when(bad).sendMessage(any(WebSocketMessage.class));
+
+        hub.register("demo", 0, sA);
+        hub.register("demo", 0, sB);
+        hub.register("demo", 0, bad);
+        assertEquals(3, hub.connectedCount("demo"));
+
+        hub.broadcastBall("demo", ballDto(1));
+        assertEquals(2, hub.connectedCount("demo"));
+        assertEquals(1, sentA.size());
+        assertEquals(1, sentB.size());
+        assertSame(sentA.get(0), sentB.get(0), "Same serialized JSON string must be sent to every socket");
+        verify(bad, atLeastOnce()).close(any(CloseStatus.class));
+    }
+
+    @Test
+    void usesInMemoryCacheForRecentSinceAndFallsBackToSqlForOlder() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 1))
+                .thenReturn(List.of(ballEntity(2), ballEntity(3), ballEntity(4), ballEntity(5)));
+
+        MatchHub hub = new MatchHub(repo, objectMapper, testProps(3, 500));
+        hub.broadcastBall("demo", ballDto(1));
+        hub.broadcastBall("demo", ballDto(2));
+        hub.broadcastBall("demo", ballDto(3));
+        hub.broadcastBall("demo", ballDto(4));
+        hub.broadcastBall("demo", ballDto(5));
+
+        // Cache holds [3, 4, 5]. since=2 and since=3 are complete cache hits (no SQL).
+        List<MatchHub.CachedBall> hitFrom2 = hub.loadReplayBalls("demo", 2);
+        assertEquals(List.of(3, 4, 5), hitFrom2.stream().map(MatchHub.CachedBall::seq).toList());
+        List<MatchHub.CachedBall> hitFrom5 = hub.loadReplayBalls("demo", 5);
+        assertTrue(hitFrom5.isEmpty());
+        verifyNoInteractions(repo);
+
+        // since=1 is older than cache oldest-1 (2) -> falls back to SQL.
+        List<MatchHub.CachedBall> fallback = hub.loadReplayBalls("demo", 1);
+        assertEquals(List.of(2, 3, 4, 5), fallback.stream().map(MatchHub.CachedBall::seq).toList());
+        verify(repo).findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 1);
+    }
+
+    @Test
+    void evictsReplayingSessionWhenBoundedBufferOverflows() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        CountDownLatch replayStarted = new CountDownLatch(1);
+        CountDownLatch releaseReplay = new CountDownLatch(1);
+
+        MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 2)) {
+            @Override
+            List<CachedBall> loadReplayBalls(String matchId, int since) {
+                replayStarted.countDown();
+                try {
+                    assertTrue(releaseReplay.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+                return List.of();
+            }
+        };
+
+        List<String> sent = Collections.synchronizedList(new ArrayList<>());
+        WebSocketSession slow = mockSession("slow", sent);
+        ExecutorService exec = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> reg = exec.submit(() -> hub.register("demo", 0, slow));
+            assertTrue(replayStarted.await(5, TimeUnit.SECONDS));
+
+            hub.broadcastBall("demo", ballDto(1));
+            hub.broadcastBall("demo", ballDto(2));
+            hub.broadcastBall("demo", ballDto(3)); // exceeds maxBufferSize=2
+
+            releaseReplay.countDown();
+            reg.get(5, TimeUnit.SECONDS);
+        } finally {
+            exec.shutdownNow();
+        }
+
+        assertEquals(0, hub.connectedCount("demo"));
+        verify(slow).close(argThat(status -> status.getCode() == CloseStatus.SESSION_NOT_RELIABLE.getCode()));
+    }
+}

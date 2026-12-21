@@ -21,9 +21,14 @@ public record BallDto(
         String wicketType,
         String commentary,
         ScoreboardService.Scoreboard scoreboard,
+        long serverTs,
         Instant createdAt
 ) {
     public static BallDto from(Ball ball, ScoreboardService.Scoreboard scoreboard) {
+        return from(ball, scoreboard, System.currentTimeMillis());
+    }
+
+    public static BallDto from(Ball ball, ScoreboardService.Scoreboard scoreboard, long serverTs) {
         return new BallDto(
                 "ball",
                 ball.getMatchId(),
@@ -43,6 +48,7 @@ public record BallDto(
                 ball.getWicketType(),
                 ball.getCommentary(),
                 scoreboard,
+                serverTs,
                 ball.getCreatedAt()
         );
     }

@@ -3,6 +3,7 @@ package com.krikbuzz.live.simulator;
 import com.krikbuzz.live.common.ApiException;
 import com.krikbuzz.live.config.AppProperties;
 import com.krikbuzz.live.match.*;
+import com.krikbuzz.live.ws.MatchHub;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,6 +44,7 @@ public class BallSimulator {
     private final BallRepository ballRepository;
     private final ScoreboardService scoreboardService;
     private final TransactionTemplate transactionTemplate;
+    private final MatchHub matchHub;
     private final AppProperties props;
 
     // In-memory seq counter per match, lazily initialized from max(seq) and guarded by per-match lock.
@@ -53,11 +55,13 @@ public class BallSimulator {
                          BallRepository ballRepository,
                          ScoreboardService scoreboardService,
                          TransactionTemplate transactionTemplate,
+                         MatchHub matchHub,
                          AppProperties props) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.scoreboardService = scoreboardService;
         this.transactionTemplate = transactionTemplate;
+        this.matchHub = matchHub;
         this.props = props;
     }
 
@@ -80,12 +84,20 @@ public class BallSimulator {
         ReentrantLock lock = matchLocks.computeIfAbsent(matchId, k -> new ReentrantLock());
         lock.lock();
         try {
-            return transactionTemplate.execute(status -> doStep(matchId));
-        } catch (DataIntegrityViolationException ex) {
-            // UNIQUE(match_id, seq) safety net: resync counter from DB and retry once in a fresh transaction.
-            log.warn("Seq collision for match '{}'; resyncing counter from DB", matchId);
-            seqCounters.put(matchId, ballRepository.findMaxSeqByMatchId(matchId));
-            return transactionTemplate.execute(status -> doStep(matchId));
+            BallDto dto;
+            try {
+                dto = transactionTemplate.execute(status -> doStep(matchId));
+            } catch (DataIntegrityViolationException ex) {
+                // UNIQUE(match_id, seq) safety net: resync counter from DB and retry once in a fresh transaction.
+                log.warn("Seq collision for match '{}'; resyncing counter from DB", matchId);
+                seqCounters.put(matchId, ballRepository.findMaxSeqByMatchId(matchId));
+                dto = transactionTemplate.execute(status -> doStep(matchId));
+            }
+            if (dto != null) {
+                // Broadcast strictly AFTER commit and never let WS errors disrupt the simulator loop.
+                matchHub.broadcastBall(matchId, dto);
+            }
+            return dto;
         } finally {
             lock.unlock();
         }

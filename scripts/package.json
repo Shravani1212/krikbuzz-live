@@ -1,0 +1,12 @@
+{
+  "name": "krikbuzz-live-scripts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Load test scripts for Krikbuzz Live WebSocket hub",
+  "scripts": {
+    "loadtest": "node loadtest.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

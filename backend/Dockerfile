@@ -14,7 +14,6 @@ RUN useradd -r -u 1001 appuser
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
 
-ENV PORT=8080
-EXPOSE 8080
+EXPOSE 8081
 
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

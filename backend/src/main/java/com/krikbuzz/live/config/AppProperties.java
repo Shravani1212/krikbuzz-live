@@ -11,8 +11,14 @@ public record AppProperties(
         Security security,
         Cors cors,
         Gemini gemini,
-        Simulator simulator
+        Simulator simulator,
+        WebSocket websocket
 ) {
+    public AppProperties {
+        if (websocket == null) {
+            websocket = new WebSocket(5000, 65536, 500, 500, 25000L);
+        }
+    }
     public record Database(
             String url,
             String username,
@@ -57,5 +63,21 @@ public record AppProperties(
                 String teamA,
                 String teamB
         ) {}
+    }
+
+    public record WebSocket(
+            int sendTimeLimitMs,
+            int sendBufferSizeBytes,
+            int replayCacheSize,
+            int maxSessionBufferSize,
+            long pingIntervalMs
+    ) {
+        public WebSocket {
+            if (sendTimeLimitMs <= 0) sendTimeLimitMs = 5000;
+            if (sendBufferSizeBytes <= 0) sendBufferSizeBytes = 65536;
+            if (replayCacheSize <= 0) replayCacheSize = 500;
+            if (maxSessionBufferSize <= 0) maxSessionBufferSize = 500;
+            if (pingIntervalMs <= 0) pingIntervalMs = 25000L;
+        }
     }
 }
