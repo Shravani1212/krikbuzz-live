@@ -22,11 +22,11 @@ function getSystemTheme(): ResolvedTheme {
 function readStoredChoice(): ThemeChoice {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === 'light' || raw === 'dark') return raw;
+    if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
   } catch {
     // Ignore storage errors
   }
-  return 'system';
+  return 'light';
 }
 
 function applyTheme(resolved: ResolvedTheme) {
@@ -57,7 +57,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setChoiceState(next);
     try {
       if (next === 'system') {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.setItem(STORAGE_KEY, 'system');
       } else {
         localStorage.setItem(STORAGE_KEY, next);
       }

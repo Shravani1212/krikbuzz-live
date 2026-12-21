@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { AskTab } from './components/AskTab';
+import { AskChatbotWidget } from './components/AskChatbotWidget';
 import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
 import { LeaderboardTab } from './components/LeaderboardTab';
@@ -17,7 +17,6 @@ const TABS: { id: MatchTab; label: string }[] = [
   { id: 'predict', label: 'Predict' },
   { id: 'leaderboard', label: 'Leaderboard' },
   { id: 'chat', label: 'Chat' },
-  { id: 'ask', label: 'Ask' },
 ];
 
 export function App() {
@@ -209,13 +208,14 @@ export function App() {
               onOpenAuth={(m) => setAuthModal(m)}
             />
           )}
-          {activeTab === 'ask' && <AskTab matchId={match?.id ?? DEFAULT_MATCH_ID} />}
         </div>
       </main>
 
-      <footer className="px-4 py-5 text-center text-xs font-medium text-muted">
+      <footer className="px-4 pb-20 pt-4 text-center text-xs font-medium text-muted sm:pb-6">
         Krikbuzz Live · Real-time cricket updates with grounded AI commentary
       </footer>
+
+      <AskChatbotWidget matchId={match?.id ?? DEFAULT_MATCH_ID} />
 
       {authModal && (
         <AuthModal

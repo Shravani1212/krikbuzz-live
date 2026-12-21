@@ -116,4 +116,4 @@ export interface WsLeaderboardMessage {
 }
 
 export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
-export type MatchTab = 'live' | 'predict' | 'leaderboard' | 'chat' | 'ask';
+export type MatchTab = 'live' | 'predict' | 'leaderboard' | 'chat';

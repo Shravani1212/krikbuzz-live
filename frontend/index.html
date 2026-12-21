@@ -14,12 +14,7 @@
       (function () {
         try {
           var saved = localStorage.getItem('krikbuzz_theme_v1');
-          var theme =
-            saved === 'light' || saved === 'dark'
-              ? saved
-              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
+          var theme = saved === 'dark' || saved === 'light' ? saved : 'light';
           document.documentElement.classList.toggle('dark', theme === 'dark');
           document.documentElement.setAttribute('data-theme', theme);
         } catch (e) {
