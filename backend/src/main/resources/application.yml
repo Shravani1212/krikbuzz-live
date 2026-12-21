@@ -1,0 +1,32 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: krikbuzz-live
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  database-url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/krikbuzz}
+  database-username: ${DB_USERNAME:postgres}
+  database-password: ${DB_PASSWORD:postgres}
+  jwt-secret: ${JWT_SECRET:dev-only-change-me-jwt-secret-at-least-32-bytes-long}
+  jwt-expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+  admin-email: ${ADMIN_EMAIL:admin@krikbuzz.live}
+  admin-password: ${ADMIN_PASSWORD:change-me-admin-password}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
+  gemini-api-key: ${GEMINI_API_KEY:}
+  gemini-model: ${GEMINI_MODEL:gemini-2.0-flash}
+  ball-interval-ms: ${BALL_INTERVAL_MS:2000}
+  overs-per-innings: ${OVERS_PER_INNINGS:20}
+  simulator-enabled: ${SIMULATOR_ENABLED:true}
