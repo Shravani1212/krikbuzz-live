@@ -17,7 +17,8 @@ public class DatabaseUrlConfig {
     @Bean
     @Primary
     public DataSource dataSource(AppProperties props) {
-        ParsedDbConfig parsed = parse(props.databaseUrl(), props.databaseUsername(), props.databasePassword());
+        AppProperties.Database db = props.database();
+        ParsedDbConfig parsed = parse(db.url(), db.username(), db.password());
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(parsed.jdbcUrl());
         if (parsed.username() != null && !parsed.username().isBlank()) {
@@ -26,13 +27,13 @@ public class DatabaseUrlConfig {
         if (parsed.password() != null) {
             config.setPassword(parsed.password());
         }
-        config.setMaximumPoolSize(10);
+        config.setMaximumPoolSize(db.maxPoolSize());
         return new HikariDataSource(config);
     }
 
     static ParsedDbConfig parse(String rawUrl, String fallbackUser, String fallbackPass) {
         if (rawUrl == null || rawUrl.isBlank()) {
-            return new ParsedDbConfig("jdbc:postgresql://localhost:5432/krikbuzz", fallbackUser, fallbackPass);
+            throw new IllegalArgumentException("app.database.url (DATABASE_URL) must be configured in application.yml");
         }
         String trimmed = rawUrl.trim();
         if (trimmed.startsWith("jdbc:")) {

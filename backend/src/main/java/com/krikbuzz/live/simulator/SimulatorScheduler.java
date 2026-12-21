@@ -1,7 +1,6 @@
 package com.krikbuzz.live.simulator;
 
 import com.krikbuzz.live.config.AppProperties;
-import com.krikbuzz.live.config.DemoMatchSeeder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -27,17 +26,20 @@ public class SimulatorScheduler implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        ballSimulator.initCounterFromDb(DemoMatchSeeder.DEMO_MATCH_ID);
+        ballSimulator.initCounterFromDb(props.simulator().demoMatch().id());
         initialized = true;
     }
 
-    @Scheduled(fixedDelayString = "${app.ball-interval-ms:2000}", initialDelay = 1500)
+    @Scheduled(
+            fixedDelayString = "${app.simulator.ball-interval-ms}",
+            initialDelayString = "${app.simulator.initial-delay-ms}"
+    )
     public void tickDemoMatch() {
-        if (!initialized || !props.simulatorEnabled()) {
+        if (!initialized || !props.simulator().enabled()) {
             return;
         }
         try {
-            ballSimulator.step(DemoMatchSeeder.DEMO_MATCH_ID);
+            ballSimulator.step(props.simulator().demoMatch().id());
         } catch (Exception ex) {
             log.error("Demo simulator tick failed", ex);
         }

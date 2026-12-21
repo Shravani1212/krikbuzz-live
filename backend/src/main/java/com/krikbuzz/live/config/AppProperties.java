@@ -7,27 +7,55 @@ import java.util.List;
 
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
-        String databaseUrl,
-        String databaseUsername,
-        String databasePassword,
-        String jwtSecret,
-        long jwtExpirationSeconds,
-        String adminEmail,
-        String adminPassword,
-        String corsOrigins,
-        String geminiApiKey,
-        String geminiModel,
-        long ballIntervalMs,
-        int oversPerInnings,
-        boolean simulatorEnabled
+        Database database,
+        Security security,
+        Cors cors,
+        Gemini gemini,
+        Simulator simulator
 ) {
-    public List<String> allowedOrigins() {
-        if (corsOrigins == null || corsOrigins.isBlank()) {
-            return List.of("http://localhost:5173");
+    public record Database(
+            String url,
+            String username,
+            String password,
+            int maxPoolSize
+    ) {}
+
+    public record Security(
+            String jwtSecret,
+            long jwtExpirationSeconds,
+            String adminEmail,
+            String adminPassword
+    ) {}
+
+    public record Cors(String allowedOrigins) {
+        public List<String> originList() {
+            if (allowedOrigins == null || allowedOrigins.isBlank()) {
+                return List.of();
+            }
+            return Arrays.stream(allowedOrigins.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .toList();
         }
-        return Arrays.stream(corsOrigins.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .toList();
+    }
+
+    public record Gemini(
+            String apiKey,
+            String model
+    ) {}
+
+    public record Simulator(
+            boolean enabled,
+            long ballIntervalMs,
+            long initialDelayMs,
+            int oversPerInnings,
+            DemoMatch demoMatch
+    ) {
+        public record DemoMatch(
+                String id,
+                String title,
+                String teamA,
+                String teamB
+        ) {}
     }
 }

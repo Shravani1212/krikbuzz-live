@@ -41,4 +41,10 @@ class DatabaseUrlConfigTest {
         assertEquals("postgres", parsed.username());
         assertEquals("secret", parsed.password());
     }
+
+    @Test
+    void rejectsBlankUrl() {
+        assertThrows(IllegalArgumentException.class,
+                () -> DatabaseUrlConfig.parse("   ", "postgres", "secret"));
+    }
 }

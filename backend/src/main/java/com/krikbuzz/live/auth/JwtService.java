@@ -19,12 +19,13 @@ public class JwtService {
     private final long expirationSeconds;
 
     public JwtService(AppProperties props) {
-        byte[] bytes = props.jwtSecret().getBytes(StandardCharsets.UTF_8);
+        AppProperties.Security security = props.security();
+        byte[] bytes = security.jwtSecret().getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("JWT_SECRET must be at least 32 bytes long");
         }
         this.key = Keys.hmacShaKeyFor(bytes);
-        this.expirationSeconds = props.jwtExpirationSeconds();
+        this.expirationSeconds = security.jwtExpirationSeconds();
     }
 
     public String generateToken(User user) {

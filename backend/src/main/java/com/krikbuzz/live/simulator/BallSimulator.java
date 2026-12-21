@@ -1,7 +1,7 @@
 package com.krikbuzz.live.simulator;
 
 import com.krikbuzz.live.common.ApiException;
-import com.krikbuzz.live.config.DemoMatchSeeder;
+import com.krikbuzz.live.config.AppProperties;
 import com.krikbuzz.live.match.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +43,7 @@ public class BallSimulator {
     private final BallRepository ballRepository;
     private final ScoreboardService scoreboardService;
     private final TransactionTemplate transactionTemplate;
+    private final AppProperties props;
 
     // In-memory seq counter per match, lazily initialized from max(seq) and guarded by per-match lock.
     private final ConcurrentHashMap<String, Integer> seqCounters = new ConcurrentHashMap<>();
@@ -51,11 +52,13 @@ public class BallSimulator {
     public BallSimulator(MatchRepository matchRepository,
                          BallRepository ballRepository,
                          ScoreboardService scoreboardService,
-                         TransactionTemplate transactionTemplate) {
+                         TransactionTemplate transactionTemplate,
+                         AppProperties props) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.scoreboardService = scoreboardService;
         this.transactionTemplate = transactionTemplate;
+        this.props = props;
     }
 
     /**
@@ -109,7 +112,7 @@ public class BallSimulator {
                 match.setCurrentOver(0);
                 inningsBalls = List.of();
                 current = scoreboardService.compute(inningsBalls);
-            } else if (DemoMatchSeeder.DEMO_MATCH_ID.equals(matchId)) {
+            } else if (props.simulator().demoMatch().id().equals(matchId)) {
                 gameNumber = match.getGameNumber() + 1;
                 innings = 1;
                 match.setGameNumber(gameNumber);

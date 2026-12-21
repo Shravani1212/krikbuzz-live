@@ -33,16 +33,17 @@ public class AdminSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (props.adminEmail() == null || props.adminEmail().isBlank()
-                || props.adminPassword() == null || props.adminPassword().isBlank()) {
+        AppProperties.Security security = props.security();
+        if (security.adminEmail() == null || security.adminEmail().isBlank()
+                || security.adminPassword() == null || security.adminPassword().isBlank()) {
             return;
         }
-        String email = props.adminEmail().trim().toLowerCase(Locale.ROOT);
+        String email = security.adminEmail().trim().toLowerCase(Locale.ROOT);
         if (!userRepository.existsByEmailIgnoreCase(email)) {
             User admin = new User(
                     UUID.randomUUID(),
                     email,
-                    passwordEncoder.encode(props.adminPassword()),
+                    passwordEncoder.encode(security.adminPassword()),
                     "Admin",
                     Role.ADMIN,
                     Instant.now()

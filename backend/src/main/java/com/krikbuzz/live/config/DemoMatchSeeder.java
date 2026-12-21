@@ -15,7 +15,6 @@ import java.time.Instant;
 @Order(1)
 public class DemoMatchSeeder implements ApplicationRunner {
 
-    public static final String DEMO_MATCH_ID = "demo";
     private static final Logger log = LoggerFactory.getLogger(DemoMatchSeeder.class);
 
     private final MatchRepository matchRepository;
@@ -28,13 +27,15 @@ public class DemoMatchSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!matchRepository.existsById(DEMO_MATCH_ID)) {
+        AppProperties.Simulator.DemoMatch demoCfg = props.simulator().demoMatch();
+        String matchId = demoCfg.id();
+        if (!matchRepository.existsById(matchId)) {
             Match demo = new Match(
-                    DEMO_MATCH_ID,
-                    "India XI vs Australia XI (Live Demo)",
-                    "India XI",
-                    "Australia XI",
-                    Math.max(1, props.oversPerInnings()),
+                    matchId,
+                    demoCfg.title(),
+                    demoCfg.teamA(),
+                    demoCfg.teamB(),
+                    Math.max(1, props.simulator().oversPerInnings()),
                     "LIVE",
                     1,
                     1,
@@ -42,7 +43,7 @@ public class DemoMatchSeeder implements ApplicationRunner {
                     Instant.now()
             );
             matchRepository.save(demo);
-            log.info("Seeded always-live demo match '{}' ({} overs/innings)", DEMO_MATCH_ID, demo.getOversPerInnings());
+            log.info("Seeded always-live demo match '{}' ({} overs/innings)", matchId, demo.getOversPerInnings());
         }
     }
 }
