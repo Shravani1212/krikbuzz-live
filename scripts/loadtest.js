@@ -3,7 +3,7 @@
 
 const WebSocket = require('ws');
 
-const BASE_URL = process.argv[2] || process.env.WS_URL || 'ws://localhost:8081/ws?matchId=demo&since=0';
+const BASE_URL = process.argv[2] || process.env.WS_URL || 'ws://localhost:8081/ws?matchId=demo';
 const TOTAL_CLIENTS = Number(process.env.CLIENTS || 50);
 const DURATION_MS = Number(process.env.DURATION_MS || 60_000);
 const DISCONNECT_COUNT = Number(process.env.DISCONNECT_COUNT || 10);
@@ -11,11 +11,28 @@ const DISCONNECT_AFTER_MS = Number(process.env.DISCONNECT_AFTER_MS || 15_000);
 const DISCONNECT_DURATION_MS = Number(process.env.DISCONNECT_DURATION_MS || 15_000);
 const MAX_LATENCY_MS = Number(process.env.MAX_LATENCY_MS || 1000);
 
-function buildUrl(base, since) {
-  const url = new URL(base);
-  if (typeof since === 'number') {
-    url.searchParams.set('since', String(since));
+const parsedWsUrl = new URL(BASE_URL);
+const MATCH_ID = parsedWsUrl.searchParams.get('matchId') || 'demo';
+const HTTP_BASE = `${parsedWsUrl.protocol === 'wss:' ? 'https:' : 'http:'}//${parsedWsUrl.host}`;
+
+const clients = [];
+const distinctErrors = [];
+const distinctErrorSet = new Set();
+let finished = false;
+
+function recordError(err) {
+  if (finished) return;
+  const message = err && err.message ? err.message : String(err);
+  if (!distinctErrorSet.has(message) && distinctErrors.length < 3) {
+    distinctErrorSet.add(message);
+    distinctErrors.push(message);
   }
+}
+
+function buildWsUrl(since) {
+  const url = new URL(BASE_URL);
+  url.searchParams.set('matchId', MATCH_ID);
+  url.searchParams.set('since', String(since));
   return url.toString();
 }
 
@@ -25,9 +42,26 @@ function percentile(sorted, p) {
   return sorted[idx];
 }
 
-const clients = [];
-const firstSeenLiveAt = new Map();
-let finished = false;
+async function fetchHeadSeq(matchId) {
+  const res = await fetch(`${HTTP_BASE}/api/matches`);
+  if (!res.ok) {
+    throw new Error(`GET /api/matches failed with HTTP ${res.status}`);
+  }
+  const body = await res.json();
+  const match = Array.isArray(body.matches) ? body.matches.find((m) => m.id === matchId) : null;
+  if (match && Number.isInteger(match.lastSeq)) {
+    return match.lastSeq;
+  }
+
+  // Fallback: inspect /balls if lastSeq is missing from /api/matches
+  const ballsRes = await fetch(`${HTTP_BASE}/api/matches/${encodeURIComponent(matchId)}/balls?since=0`);
+  if (!ballsRes.ok) {
+    throw new Error(`GET /api/matches/${matchId}/balls failed with HTTP ${ballsRes.status}`);
+  }
+  const ballsBody = await ballsRes.json();
+  const list = Array.isArray(ballsBody.balls) ? ballsBody.balls : [];
+  return list.length > 0 ? list[list.length - 1].seq : 0;
+}
 
 function createClientState(id) {
   return {
@@ -36,28 +70,74 @@ function createClientState(id) {
     seqs: [],
     seen: new Set(),
     lastSeq: 0,
+    liveThresholdSeq: 0, // Measure latency ONLY for seq > liveThresholdSeq
     duplicates: 0,
     outOfOrder: 0,
     gaps: 0,
     errors: 0,
-    reconnected: false,
+    wasDisconnected: false,
     reconnecting: false,
-    disconnectedAt: null,
+    reconnected: false,
+    disconnectedAt: 0,
+    reconnectHeadSeq: null,
+    reconnectStartedAt: 0,
+    catchUpMs: null,
+    caughtUp: false,
+    replayedSeqs: [],
     liveLatencies: [],
-    connectOpenedAt: 0,
   };
 }
 
-function connectClient(state, sinceOverride) {
-  const url = buildUrl(BASE_URL, sinceOverride);
-  const ws = new WebSocket(url);
+function checkContiguous(startExclusive, endInclusive, received) {
+  const expectedCount = Math.max(0, endInclusive - startExclusive);
+  if (received.length !== expectedCount) {
+    return { ok: false, reason: `expected ${expectedCount} replayed balls (${startExclusive + 1}..${endInclusive}), got ${received.length}` };
+  }
+  for (let i = 0; i < expectedCount; i++) {
+    const expected = startExclusive + 1 + i;
+    if (received[i] !== expected) {
+      return { ok: false, reason: `expected seq ${expected}, got ${received[i]}` };
+    }
+  }
+  return { ok: true, reason: '' };
+}
+
+async function connectClient(state, isReconnect) {
+  let headSeq;
+  try {
+    headSeq = await fetchHeadSeq(MATCH_ID);
+  } catch (err) {
+    state.errors += 1;
+    recordError(`Head fetch failed: ${err.message}`);
+    return;
+  }
+
+  let since;
+  if (isReconnect) {
+    since = state.disconnectedAt;
+    state.reconnectHeadSeq = headSeq;
+    state.reconnectStartedAt = Date.now();
+    state.liveThresholdSeq = Math.max(state.liveThresholdSeq, headSeq);
+    if (headSeq <= state.disconnectedAt) {
+      state.caughtUp = true;
+      state.catchUpMs = 0;
+    }
+  } else {
+    since = headSeq;
+    state.lastSeq = headSeq;
+    state.liveThresholdSeq = headSeq;
+  }
+
+  const ws = new WebSocket(buildWsUrl(since));
   state.ws = ws;
 
   ws.on('open', () => {
-    state.connectOpenedAt = Date.now();
-    if (state.reconnecting) {
+    if (isReconnect) {
       state.reconnecting = false;
       state.reconnected = true;
+      if (state.caughtUp && state.catchUpMs === 0) {
+        state.catchUpMs = Date.now() - state.reconnectStartedAt;
+      }
     }
   });
 
@@ -66,8 +146,9 @@ function connectClient(state, sinceOverride) {
     let msg;
     try {
       msg = JSON.parse(raw.toString());
-    } catch {
+    } catch (err) {
       state.errors += 1;
+      recordError(`JSON parse error: ${err.message}`);
       return;
     }
 
@@ -76,6 +157,7 @@ function connectClient(state, sinceOverride) {
     const seq = msg.seq;
     if (!Number.isInteger(seq)) {
       state.errors += 1;
+      recordError(`Invalid ball seq: ${JSON.stringify(msg.seq)}`);
       return;
     }
 
@@ -98,29 +180,41 @@ function connectClient(state, sinceOverride) {
     if (seq > state.lastSeq) {
       state.lastSeq = seq;
     }
-    if (state.reconnecting && seq > state.disconnectedAt) {
+
+    // If a frame arrives while closing for disconnect, advance disconnectedAt so we don't ask to replay it.
+    if (state.reconnecting && !isReconnect && seq > state.disconnectedAt) {
       state.disconnectedAt = seq;
     }
 
-    // Measure live latency (skip initial replay catch-up burst right after connect/reconnect).
-    if (typeof msg.serverTs === 'number') {
-      const isInitialCatchup = receiveTs - state.connectOpenedAt < 1000;
-      const firstSeen = firstSeenLiveAt.get(seq);
-      const isOldCachedBall = firstSeen !== undefined && receiveTs - firstSeen > 2000;
-      if (!isInitialCatchup && !isOldCachedBall) {
-        if (firstSeen === undefined) {
-          firstSeenLiveAt.set(seq, receiveTs);
-        }
-        state.liveLatencies.push(receiveTs - msg.serverTs);
+    // Track reconnect replay separately from live latency.
+    if (isReconnect && state.reconnectHeadSeq !== null) {
+      if (seq > state.disconnectedAt && seq <= state.reconnectHeadSeq) {
+        state.replayedSeqs.push(seq);
       }
+      if (!state.caughtUp && seq >= state.reconnectHeadSeq) {
+        state.caughtUp = true;
+        state.catchUpMs = receiveTs - state.reconnectStartedAt;
+      }
+    }
+
+    // Measure latency ONLY for genuinely live balls (seq strictly above connect/reconnect head).
+    if (seq > state.liveThresholdSeq && typeof msg.serverTs === 'number') {
+      state.liveLatencies.push(receiveTs - msg.serverTs);
     }
   });
 
-  ws.on('error', () => {
-    if (!finished) {
-      state.errors += 1;
-    }
+  ws.on('error', (err) => {
+    state.errors += 1;
+    recordError(`WebSocket error: ${err.message || String(err)}`);
   });
+}
+
+function summarizeCounts(values) {
+  if (values.length === 0) return 'none';
+  const sorted = [...values].sort((a, b) => a - b);
+  const sum = sorted.reduce((acc, v) => acc + v, 0);
+  const avg = (sum / sorted.length).toFixed(1);
+  return `min=${sorted[0]}, avg=${avg}, max=${sorted[sorted.length - 1]}`;
 }
 
 function printReport() {
@@ -137,7 +231,14 @@ function printReport() {
   let totalOutOfOrder = 0;
   let totalErrors = 0;
   let reconnectedOk = 0;
+  let caughtUpOk = 0;
+  let replayGapFailures = 0;
+  let totalReplayedBalls = 0;
+  const replayGapDetails = [];
+  const catchUpTimes = [];
   const allLatencies = [];
+  const steadySampleCounts = [];
+  const reconnectedSampleCounts = [];
 
   for (const c of clients) {
     totalBalls += c.seqs.length;
@@ -145,48 +246,90 @@ function printReport() {
     totalGaps += c.gaps;
     totalOutOfOrder += c.outOfOrder;
     totalErrors += c.errors;
-    if (c.reconnected) reconnectedOk += 1;
-    for (const l of c.liveLatencies) {
-      allLatencies.push(l);
+    allLatencies.push(...c.liveLatencies);
+
+    if (c.wasDisconnected) {
+      reconnectedSampleCounts.push(c.liveLatencies.length);
+      if (c.reconnected) reconnectedOk += 1;
+      if (c.caughtUp) {
+        caughtUpOk += 1;
+        if (c.catchUpMs !== null) catchUpTimes.push(c.catchUpMs);
+      }
+      if (c.reconnectHeadSeq !== null) {
+        totalReplayedBalls += c.replayedSeqs.length;
+        const check = checkContiguous(c.disconnectedAt, c.reconnectHeadSeq, c.replayedSeqs);
+        if (!check.ok) {
+          replayGapFailures += 1;
+          if (replayGapDetails.length < 3) {
+            replayGapDetails.push(`client ${c.id}: ${check.reason}`);
+          }
+        }
+      } else {
+        replayGapFailures += 1;
+      }
+    } else {
+      steadySampleCounts.push(c.liveLatencies.length);
     }
   }
 
   allLatencies.sort((a, b) => a - b);
+  catchUpTimes.sort((a, b) => a - b);
+
   const p50 = percentile(allLatencies, 50);
   const p95 = percentile(allLatencies, 95);
   const max = allLatencies.length > 0 ? allLatencies[allLatencies.length - 1] : 0;
 
+  const cuP50 = percentile(catchUpTimes, 50);
+  const cuP95 = percentile(catchUpTimes, 95);
+  const cuMax = catchUpTimes.length > 0 ? catchUpTimes[catchUpTimes.length - 1] : 0;
+
   const expectedReconnects = Math.min(DISCONNECT_COUNT, TOTAL_CLIENTS);
   const checks = [
     { name: 'Received balls > 0', pass: totalBalls > 0, detail: `${totalBalls} total ball messages` },
-    { name: 'Measured live latency samples > 0', pass: allLatencies.length > 0, detail: `${allLatencies.length} samples` },
+    { name: 'Measured live latency samples > 0', pass: allLatencies.length > 0, detail: `${allLatencies.length} live samples (replay excluded)` },
     { name: 'No duplicate seqs', pass: totalDuplicates === 0, detail: `${totalDuplicates} duplicates` },
     { name: 'No gaps in seqs', pass: totalGaps === 0, detail: `${totalGaps} missing balls` },
     { name: 'Strictly increasing seqs', pass: totalOutOfOrder === 0, detail: `${totalOutOfOrder} out-of-order` },
     { name: `Max live latency < ${MAX_LATENCY_MS}ms`, pass: allLatencies.length > 0 && max < MAX_LATENCY_MS, detail: `p50=${p50}ms p95=${p95}ms max=${max}ms` },
     { name: `Reconnected clients (${expectedReconnects})`, pass: reconnectedOk === expectedReconnects, detail: `${reconnectedOk}/${expectedReconnects}` },
-    { name: 'No socket/parse errors', pass: totalErrors === 0, detail: `${totalErrors} errors` },
+    { name: 'Reconnected clients caught up to live head', pass: caughtUpOk === expectedReconnects, detail: `${caughtUpOk}/${expectedReconnects} (p50=${cuP50}ms p95=${cuP95}ms max=${cuMax}ms)` },
+    { name: 'Replayed seqs contiguous (no gaps)', pass: replayGapFailures === 0, detail: `${totalReplayedBalls} replayed balls, ${replayGapFailures} failures` },
+    { name: 'No socket/parse/fetch errors', pass: totalErrors === 0, detail: `${totalErrors} errors` },
   ];
 
   console.log('\n=== Krikbuzz Live WebSocket Load Test Report ===');
-  console.log(`Target: ${BASE_URL}`);
+  console.log(`WS Target: ${BASE_URL} | HTTP Head: ${HTTP_BASE}/api/matches`);
   console.log(`Clients: ${TOTAL_CLIENTS} | Duration: ${DURATION_MS / 1000}s | Disconnect: ${expectedReconnects} for ${DISCONNECT_DURATION_MS / 1000}s`);
+  console.log(`Live samples/client (steady ${steadySampleCounts.length}): ${summarizeCounts(steadySampleCounts)}`);
+  console.log(`Live samples/client (reconnected ${reconnectedSampleCounts.length}): ${summarizeCounts(reconnectedSampleCounts)}`);
   console.log('------------------------------------------------');
   let allPassed = true;
   for (const check of checks) {
     console.log(`[${check.pass ? 'PASS' : 'FAIL'}] ${check.name} (${check.detail})`);
     if (!check.pass) allPassed = false;
   }
+  if (replayGapDetails.length > 0) {
+    console.log('Replay gap details:');
+    for (const d of replayGapDetails) {
+      console.log(`  - ${d}`);
+    }
+  }
+  if (distinctErrors.length > 0) {
+    console.log('First distinct errors:');
+    for (const e of distinctErrors) {
+      console.log(`  - ${e}`);
+    }
+  }
   console.log('------------------------------------------------');
   console.log(`RESULT: ${allPassed ? 'PASS' : 'FAIL'}\n`);
   process.exit(allPassed ? 0 : 1);
 }
 
-console.log(`Connecting ${TOTAL_CLIENTS} clients to ${BASE_URL} for ${DURATION_MS / 1000}s...`);
+console.log(`Fetching head seq from ${HTTP_BASE}/api/matches and connecting ${TOTAL_CLIENTS} clients for ${DURATION_MS / 1000}s...`);
 for (let i = 0; i < TOTAL_CLIENTS; i++) {
   const state = createClientState(i);
   clients.push(state);
-  connectClient(state);
+  connectClient(state, false);
 }
 
 setTimeout(() => {
@@ -194,6 +337,7 @@ setTimeout(() => {
   console.log(`Disconnecting ${count} clients for ${DISCONNECT_DURATION_MS / 1000}s...`);
   for (let i = 0; i < count; i++) {
     const c = clients[i];
+    c.wasDisconnected = true;
     c.reconnecting = true;
     c.disconnectedAt = c.lastSeq;
     if (c.ws && (c.ws.readyState === WebSocket.OPEN || c.ws.readyState === WebSocket.CONNECTING)) {
@@ -204,8 +348,7 @@ setTimeout(() => {
   setTimeout(() => {
     console.log(`Reconnecting ${count} clients with their last seq...`);
     for (let i = 0; i < count; i++) {
-      const c = clients[i];
-      connectClient(c, c.disconnectedAt);
+      connectClient(clients[i], true);
     }
   }, DISCONNECT_DURATION_MS);
 }, DISCONNECT_AFTER_MS);
