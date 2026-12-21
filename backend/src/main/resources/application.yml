@@ -4,8 +4,8 @@ server:
 spring:
   application:
     name: krikbuzz-live
-  profiles:
-    default: local
+  config:
+    import: optional:classpath:application-local.yml
   jpa:
     open-in-view: false
     hibernate:
@@ -25,10 +25,11 @@ app:
     password: ${DB_PASSWORD:}
     max-pool-size: ${DB_MAX_POOL_SIZE:10}
 
-   security:
-    jwt-secret: <at-least-32-character-random-string>
-    admin-email: <your-admin-email>
-    admin-password: <your-admin-password>
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    jwt-expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
+    admin-email: ${ADMIN_EMAIL:}
+    admin-password: ${ADMIN_PASSWORD:}
 
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
