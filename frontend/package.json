@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "esbuild src/utils/matchStats.test.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/matchStats.test.mjs && node node_modules/.cache/matchStats.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

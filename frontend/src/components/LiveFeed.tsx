@@ -1,9 +1,13 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { BallDto } from '../types';
+import { PitchGraphic } from './CricketAssets';
+import { MatchCharts } from './MatchCharts';
 import { EmptyState, ErrorState, LoadingSkeleton } from './StatusStates';
+import { ThisOverBar } from './ThisOverBar';
 
 interface LiveFeedProps {
-  balls: BallDto[];
+  gameBalls: BallDto[];
+  currentInnings: number;
   loading: boolean;
   error: string | null;
   latestLiveSeq: number | null;
@@ -14,6 +18,7 @@ interface LiveFeedProps {
 function getChipMeta(ball: BallDto): {
   label: string;
   style: CSSProperties;
+  accentColor: string;
   extraClass: string;
   ariaLabel: string;
 } {
@@ -21,6 +26,7 @@ function getChipMeta(ball: BallDto): {
     return {
       label: 'W',
       style: { backgroundColor: 'var(--accent-red-strong)', color: '#ffffff', borderColor: 'var(--accent-red)' },
+      accentColor: 'var(--accent-red)',
       extraClass: '',
       ariaLabel: `Wicket${ball.wicketType ? `, ${ball.wicketType}` : ''}`,
     };
@@ -29,6 +35,7 @@ function getChipMeta(ball: BallDto): {
     return {
       label: 'Wd',
       style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
+      accentColor: 'var(--accent-amber)',
       extraClass: '',
       ariaLabel: `Wide, ${ball.totalRuns} extra runs`,
     };
@@ -37,6 +44,7 @@ function getChipMeta(ball: BallDto): {
     return {
       label: 'Nb',
       style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
+      accentColor: 'var(--accent-amber)',
       extraClass: '',
       ariaLabel: `No ball, ${ball.totalRuns} total runs`,
     };
@@ -45,6 +53,7 @@ function getChipMeta(ball: BallDto): {
     return {
       label: '6',
       style: { backgroundColor: 'var(--accent-green-strong)', color: '#ffffff', borderColor: 'var(--accent-green)' },
+      accentColor: 'var(--accent-green)',
       extraClass: 'shadow-glowGreen',
       ariaLabel: 'Six runs',
     };
@@ -53,6 +62,7 @@ function getChipMeta(ball: BallDto): {
     return {
       label: '4',
       style: { backgroundColor: 'var(--accent-teal-strong)', color: '#ffffff', borderColor: 'var(--accent-teal)' },
+      accentColor: 'var(--accent-teal)',
       extraClass: '',
       ariaLabel: 'Four runs',
     };
@@ -65,6 +75,7 @@ function getChipMeta(ball: BallDto): {
         color: 'var(--chip-dot-text)',
         borderColor: 'var(--chip-dot-border)',
       },
+      accentColor: 'var(--chip-dot-border)',
       extraClass: '',
       ariaLabel: 'Dot ball, 0 runs',
     };
@@ -72,22 +83,34 @@ function getChipMeta(ball: BallDto): {
   return {
     label: String(ball.runsBatter),
     style: { backgroundColor: 'var(--accent-blue)', color: '#ffffff', borderColor: 'var(--accent-blue)' },
+    accentColor: 'var(--accent-blue)',
     extraClass: '',
     ariaLabel: `${ball.runsBatter} ${ball.runsBatter === 1 ? 'run' : 'runs'}`,
   };
 }
 
 export function LiveFeed({
-  balls,
+  gameBalls,
+  currentInnings,
   loading,
   error,
   latestLiveSeq,
   latestCommentary,
   onRetry,
 }: LiveFeedProps) {
+  const [hidden, setHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+
+  useEffect(() => {
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   if (loading) return <LoadingSkeleton rows={5} />;
   if (error) return <ErrorState message={error} onRetry={onRetry} />;
-  if (balls.length === 0) {
+  if (gameBalls.length === 0) {
     return (
       <EmptyState
         title="No balls bowled yet"
@@ -96,9 +119,13 @@ export function LiveFeed({
     );
   }
 
-  const ordered = [...balls].reverse();
+  const inningsBalls = gameBalls.filter((b) => b.innings === currentInnings);
+  const latestBall = gameBalls[gameBalls.length - 1];
+  const latestChipColor = getChipMeta(latestBall).accentColor;
+
+  const ordered = [...gameBalls].reverse();
   const overTotals = new Map<string, { runs: number; wickets: number }>();
-  for (const b of balls) {
+  for (const b of gameBalls) {
     const key = `${b.innings}-${b.over}`;
     const prev = overTotals.get(key) ?? { runs: 0, wickets: 0 };
     overTotals.set(key, {
@@ -108,11 +135,25 @@ export function LiveFeed({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {latestCommentary}
       </div>
 
+      {/* This Over 6-slot tracker (legal balls only, extras beside) */}
+      <ThisOverBar inningsBalls={inningsBalls} />
+
+      {/* Decorative broadcast pitch animation (only plays on NEW live balls) */}
+      <PitchGraphic
+        animationKey={latestLiveSeq}
+        paused={hidden}
+        outcomeColor={latestChipColor}
+      />
+
+      {/* Charts built from real stored balls */}
+      <MatchCharts gameBalls={gameBalls} currentInnings={currentInnings} />
+
+      {/* Ball-by-ball feed */}
       <ol className="space-y-3" aria-label="Ball-by-ball commentary feed">
         {ordered.map((ball, idx) => {
           const chip = getChipMeta(ball);
@@ -124,23 +165,16 @@ export function LiveFeed({
             !prevBall || prevBall.over !== ball.over || prevBall.innings !== ball.innings;
           const summary = overTotals.get(`${ball.innings}-${ball.over}`);
 
-          const cardAnimation = isNew
-            ? ball.wicket
-              ? 'animate-wicketFlash'
-              : isSix
-                ? 'animate-ballIn animate-boundaryGlow'
-                : isFour
-                  ? 'animate-ballIn animate-fourGlow'
-                  : 'animate-ballIn'
-            : '';
-
-          const borderStyle: CSSProperties = ball.wicket
-            ? { borderColor: 'var(--accent-red)' }
-            : isSix
-              ? { borderColor: 'var(--accent-green)' }
-              : isFour
-                ? { borderColor: 'var(--accent-teal)' }
-                : {};
+          const cardAnimation =
+            isNew && !hidden
+              ? ball.wicket
+                ? 'animate-wicketFlash'
+                : isSix
+                  ? 'animate-ballIn animate-boundaryGlow'
+                  : isFour
+                    ? 'animate-ballIn animate-fourGlow'
+                    : 'animate-ballIn'
+              : '';
 
           return (
             <li key={ball.seq} className="space-y-2.5">
@@ -151,13 +185,14 @@ export function LiveFeed({
                     style={{ backgroundColor: 'var(--accent-indigo)', opacity: 0.45 }}
                     aria-hidden="true"
                   />
-                  <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--accent-indigo)]/40 bg-card px-3 py-1 text-xs font-bold shadow-soft">
-                    <span className="text-[var(--accent-indigo)] dark:text-[#b8b4ff]">
-                      Inn {ball.innings} · Over {ball.over}
+                  <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--accent-indigo)]/40 bg-card px-3 py-1 text-xs font-bold shadow-soft">
+                    <span className="text-[var(--accent-indigo)] dark:text-[#b8b4ff] tabular-nums">
+                      Over {ball.over}:
                     </span>
                     {summary && (
-                      <span className="tabular-nums text-muted">
-                        {summary.runs} {summary.runs === 1 ? 'run' : 'runs'} · {summary.wickets} wkt
+                      <span className="tabular-nums text-fg">
+                        {summary.runs} {summary.runs === 1 ? 'run' : 'runs'}, {summary.wickets}{' '}
+                        {summary.wickets === 1 ? 'wicket' : 'wickets'}
                       </span>
                     )}
                   </div>
@@ -170,14 +205,16 @@ export function LiveFeed({
               )}
 
               <article
-                style={borderStyle}
-                className={`kb-card flex items-start gap-3.5 rounded-card p-4 ${cardAnimation}`}
+                style={{ borderLeftColor: chip.accentColor }}
+                className={`kb-card flex items-start gap-3.5 rounded-card border-l-4 p-4 ${
+                  ball.wicket ? 'bg-[var(--accent-red-soft)]/35' : ''
+                } ${cardAnimation}`}
               >
                 <div className="flex shrink-0 flex-col items-center gap-1">
                   <span
                     style={chip.style}
                     className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${chip.extraClass} ${
-                      isNew ? 'kb-chip-pop' : ''
+                      isNew && !hidden ? 'kb-chip-pop' : ''
                     }`}
                     aria-label={chip.ariaLabel}
                   >
