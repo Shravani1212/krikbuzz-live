@@ -1,0 +1,19 @@
+package com.krikbuzz.live.match;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+public interface BallRepository extends JpaRepository<Ball, Long> {
+
+    List<Ball> findByMatchIdAndSeqGreaterThanOrderBySeqAsc(String matchId, int since);
+
+    List<Ball> findByMatchIdAndGameNumberAndInningsOrderBySeqAsc(String matchId, int gameNumber, int innings);
+
+    List<Ball> findByMatchIdAndGameNumberOrderBySeqAsc(String matchId, int gameNumber);
+
+    @Query("SELECT COALESCE(MAX(b.seq), 0) FROM Ball b WHERE b.matchId = :matchId")
+    int findMaxSeqByMatchId(@Param("matchId") String matchId);
+}
