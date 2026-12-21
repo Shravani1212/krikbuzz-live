@@ -22,3 +22,24 @@ Real-time cricket match centre with Spring Boot (Java 21), PostgreSQL/Flyway, na
   - Questions are routed to a 13-tool whitelist backed by stored balls for the current `game_number` and `innings` (with a keyword-router fallback if Gemini is unavailable or rate-limited).
   - Final answers are validated so every number and name comes from the tool result; otherwise a deterministic template answer is returned.
 - **Commentary** runs asynchronously off a bounded queue (`app.commentary.*`) using a shared Gemini token bucket (`app.gemini.max-rpm`, default `10`) where Moderation and Ask keep priority headroom. Stale jobs older than `10s` and full-queue overflows fall back to deterministic templates.
+
+## Frontend (`/frontend`)
+
+Mobile-first React + Vite + TypeScript + Tailwind web client with dark pitch theme, sticky scoreboard, keyboard-operable tabs (`Live`, `Predict`, `Leaderboard`, `Chat`, `Ask`), auto-reconnecting `useMatchSocket(matchId)` hook, and SPA routing config (`frontend/vercel.json`).
+
+**Environment variables** (see `frontend/.env.example`):
+- `VITE_API_URL` (default: `http://localhost:8081`)
+- `VITE_WS_URL` (default: `ws://localhost:8081`)
+
+**Run locally:**
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+**Production build (Vercel):**
+```powershell
+cd frontend
+npm run build
+```
