@@ -2,6 +2,8 @@ package com.krikbuzz.live.config;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -14,12 +16,15 @@ import java.nio.charset.StandardCharsets;
 @Configuration
 public class DatabaseUrlConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(DatabaseUrlConfig.class);
+
     @Bean
     @Primary
     public DataSource dataSource(AppProperties props) {
         AppProperties.Database db = props.database();
         ParsedDbConfig parsed = parse(db.url(), db.username(), db.password());
         HikariConfig config = new HikariConfig();
+        config.setPoolName("krikbuzz-hikari");
         config.setJdbcUrl(parsed.jdbcUrl());
         if (parsed.username() != null && !parsed.username().isBlank()) {
             config.setUsername(parsed.username());
@@ -28,6 +33,21 @@ public class DatabaseUrlConfig {
             config.setPassword(parsed.password());
         }
         config.setMaximumPoolSize(db.maxPoolSize());
+        config.setMinimumIdle(db.minIdle());
+        config.setConnectionTimeout(db.connectionTimeoutMs());
+        config.setIdleTimeout(db.idleTimeoutMs());
+        config.setMaxLifetime(db.maxLifetimeMs());
+        if (db.leakDetectionThresholdMs() > 0) {
+            config.setLeakDetectionThreshold(db.leakDetectionThresholdMs());
+        }
+        log.info("Configured Hikari pool '{}' maxPoolSize={} minIdle={} connectionTimeoutMs={} idleTimeoutMs={} maxLifetimeMs={} leakDetectionMs={}",
+                config.getPoolName(),
+                config.getMaximumPoolSize(),
+                config.getMinimumIdle(),
+                config.getConnectionTimeout(),
+                config.getIdleTimeout(),
+                config.getMaxLifetime(),
+                config.getLeakDetectionThreshold());
         return new HikariDataSource(config);
     }
 

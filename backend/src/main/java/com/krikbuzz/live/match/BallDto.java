@@ -21,14 +21,21 @@ public record BallDto(
         String wicketType,
         String commentary,
         ScoreboardService.Scoreboard scoreboard,
+        long createdTs,
         long serverTs,
         Instant createdAt
 ) {
     public static BallDto from(Ball ball, ScoreboardService.Scoreboard scoreboard) {
-        return from(ball, scoreboard, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        return from(ball, scoreboard, now, now);
     }
 
     public static BallDto from(Ball ball, ScoreboardService.Scoreboard scoreboard, long serverTs) {
+        long createdTs = ball.getCreatedAt() != null ? ball.getCreatedAt().toEpochMilli() : serverTs;
+        return from(ball, scoreboard, createdTs, serverTs);
+    }
+
+    public static BallDto from(Ball ball, ScoreboardService.Scoreboard scoreboard, long createdTs, long serverTs) {
         return new BallDto(
                 "ball",
                 ball.getMatchId(),
@@ -48,8 +55,35 @@ public record BallDto(
                 ball.getWicketType(),
                 ball.getCommentary(),
                 scoreboard,
+                createdTs,
                 serverTs,
                 ball.getCreatedAt()
+        );
+    }
+
+    public BallDto withServerTs(long newServerTs) {
+        return new BallDto(
+                type,
+                matchId,
+                gameNumber,
+                seq,
+                innings,
+                over,
+                ballInOver,
+                batter,
+                bowler,
+                runsBatter,
+                extras,
+                totalRuns,
+                extraType,
+                legal,
+                wicket,
+                wicketType,
+                commentary,
+                scoreboard,
+                createdTs,
+                newServerTs,
+                createdAt
         );
     }
 }

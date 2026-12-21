@@ -7,6 +7,8 @@ import com.krikbuzz.live.prediction.PredictionService;
 import com.krikbuzz.live.ws.MatchHub;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -22,6 +25,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public class BallSimulator {
 
     private static final Logger log = LoggerFactory.getLogger(BallSimulator.class);
+    private static final long WARN_THRESHOLD_MS = 200L;
 
     private static final String[] TEAM_A_BATTERS = {
             "Rohit Sharma", "Shubman Gill", "Virat Kohli", "Suryakumar Yadav",
@@ -47,18 +51,21 @@ public class BallSimulator {
     private final TransactionTemplate transactionTemplate;
     private final MatchHub matchHub;
     private final PredictionService predictionService;
+    private final Executor scoringExecutor;
     private final AppProperties props;
 
     // In-memory seq counter per match, lazily initialized from max(seq) and guarded by per-match lock.
     private final ConcurrentHashMap<String, Integer> seqCounters = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReentrantLock> matchLocks = new ConcurrentHashMap<>();
 
+    @Autowired
     public BallSimulator(MatchRepository matchRepository,
                          BallRepository ballRepository,
                          ScoreboardService scoreboardService,
                          TransactionTemplate transactionTemplate,
                          MatchHub matchHub,
                          PredictionService predictionService,
+                         @Qualifier("scoringExecutor") Executor scoringExecutor,
                          AppProperties props) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
@@ -66,7 +73,22 @@ public class BallSimulator {
         this.transactionTemplate = transactionTemplate;
         this.matchHub = matchHub;
         this.predictionService = predictionService;
+        this.scoringExecutor = scoringExecutor;
         this.props = props;
+    }
+
+    /**
+     * Convenience constructor for synchronous unit tests.
+     */
+    public BallSimulator(MatchRepository matchRepository,
+                         BallRepository ballRepository,
+                         ScoreboardService scoreboardService,
+                         TransactionTemplate transactionTemplate,
+                         MatchHub matchHub,
+                         PredictionService predictionService,
+                         AppProperties props) {
+        this(matchRepository, ballRepository, scoreboardService, transactionTemplate,
+                matchHub, predictionService, Runnable::run, props);
     }
 
     /**
@@ -86,9 +108,14 @@ public class BallSimulator {
 
     public BallDto step(String matchId) {
         ReentrantLock lock = matchLocks.computeIfAbsent(matchId, k -> new ReentrantLock());
+        long lockWaitStartNanos = System.nanoTime();
         lock.lock();
+        long lockAcquiredNanos = System.nanoTime();
+        long lockWaitMs = (lockAcquiredNanos - lockWaitStartNanos) / 1_000_000L;
+
+        StepResult result;
+        BallDto stampedDto = null;
         try {
-            StepResult result;
             try {
                 result = transactionTemplate.execute(status -> doStep(matchId));
             } catch (DataIntegrityViolationException ex) {
@@ -97,29 +124,66 @@ public class BallSimulator {
                 seqCounters.put(matchId, ballRepository.findMaxSeqByMatchId(matchId));
                 result = transactionTemplate.execute(status -> doStep(matchId));
             }
+            long committedNanos = System.nanoTime();
+            long stepMs = (committedNanos - lockWaitStartNanos) / 1_000_000L;
+
             if (result != null) {
-                BallDto dto = result.dto();
-                // 1. Broadcast the ball FIRST (never throws).
-                matchHub.broadcastBall(matchId, dto);
-                // 2. Then score predictions and broadcast leaderboard if the over/innings ended.
-                if (result.overCompleted()) {
-                    try {
-                        predictionService.scoreOverAndBroadcast(
-                                matchId, dto.gameNumber(), dto.innings(), dto.over());
-                    } catch (Exception ex) {
-                        log.error("Prediction scoring failed after ball seq={} for match {}: {}",
-                                dto.seq(), matchId, ex.getMessage());
-                    }
+                // Stamp serverTs at the exact moment we hand the committed ball to broadcast.
+                long serverTs = System.currentTimeMillis();
+                stampedDto = result.dto().withServerTs(serverTs);
+
+                long broadcastStartTs = System.currentTimeMillis();
+                long serverTsToBroadcastMs = Math.max(0L, broadcastStartTs - stampedDto.serverTs());
+                long createdToBroadcastMs = Math.max(0L, broadcastStartTs - stampedDto.createdTs());
+
+                // 1. Broadcast the ball FIRST (async per session, never throws).
+                MatchHub.BroadcastMetrics metrics = matchHub.broadcastBall(matchId, stampedDto);
+                long broadcastMs = metrics != null ? metrics.broadcastMs() : 0L;
+                int clients = metrics != null ? metrics.clients() : 0;
+
+                boolean slow = lockWaitMs > WARN_THRESHOLD_MS
+                        || stepMs > WARN_THRESHOLD_MS
+                        || serverTsToBroadcastMs > WARN_THRESHOLD_MS
+                        || broadcastMs > WARN_THRESHOLD_MS;
+                String msg = "ball match={} seq={} over={}.{} clients={} lockWaitMs={} stepMs={} createdToBroadcastMs={} serverTsToBroadcastMs={} broadcastMs={}";
+                if (slow) {
+                    log.warn(msg, matchId, stampedDto.seq(), stampedDto.over(), stampedDto.ballInOver(),
+                            clients, lockWaitMs, stepMs, createdToBroadcastMs, serverTsToBroadcastMs, broadcastMs);
+                } else {
+                    log.info(msg, matchId, stampedDto.seq(), stampedDto.over(), stampedDto.ballInOver(),
+                            clients, lockWaitMs, stepMs, createdToBroadcastMs, serverTsToBroadcastMs, broadcastMs);
                 }
-                return dto;
             }
-            return null;
         } finally {
             lock.unlock();
         }
+
+        // 2. Dispatch scoring OFF the match lock and OFF the broadcast path so it never delays the next ball.
+        if (result != null && result.overCompleted() && stampedDto != null) {
+            final int gameNumber = stampedDto.gameNumber();
+            final int innings = stampedDto.innings();
+            final int over = stampedDto.over();
+            final int seq = stampedDto.seq();
+            try {
+                scoringExecutor.execute(() -> {
+                    try {
+                        predictionService.scoreOverAndBroadcast(matchId, gameNumber, innings, over);
+                    } catch (Exception ex) {
+                        log.error("Prediction scoring failed after ball seq={} for match {}: {}",
+                                seq, matchId, ex.getMessage());
+                    }
+                });
+            } catch (Exception ex) {
+                log.error("Failed to enqueue scoring after ball seq={} for match {}: {}",
+                        seq, matchId, ex.getMessage());
+            }
+        }
+        return stampedDto;
     }
 
     private StepResult doStep(String matchId) {
+        long createdTs = System.currentTimeMillis();
+
         // Pessimistic write lock serializes delivery inserts against prediction lock checks.
         Match match = matchRepository.findByIdForUpdate(matchId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND",
@@ -190,7 +254,7 @@ public class BallSimulator {
                 delivery.wicket(),
                 delivery.wicketType(),
                 null,
-                Instant.now()
+                Instant.ofEpochMilli(createdTs)
         );
         ballRepository.saveAndFlush(ball);
         seqCounters.put(matchId, nextSeq);
@@ -217,7 +281,7 @@ public class BallSimulator {
         );
         boolean sixLegalComplete = delivery.legal() && ballInOver == 6;
         boolean inningsEnded = newWickets >= 10 || newLegalBalls >= oversLimit * 6;
-        return new StepResult(BallDto.from(ball, updated), sixLegalComplete || inningsEnded);
+        return new StepResult(BallDto.from(ball, updated, createdTs, createdTs), sixLegalComplete || inningsEnded);
     }
 
     private record StepResult(BallDto dto, boolean overCompleted) {}

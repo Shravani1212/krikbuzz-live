@@ -23,8 +23,28 @@ public record AppProperties(
             String url,
             String username,
             String password,
-            int maxPoolSize
-    ) {}
+            int maxPoolSize,
+            int minIdle,
+            long connectionTimeoutMs,
+            long idleTimeoutMs,
+            long maxLifetimeMs,
+            long leakDetectionThresholdMs
+    ) {
+        public Database {
+            if (maxPoolSize <= 0) maxPoolSize = 15;
+            if (minIdle < 0) minIdle = Math.min(5, maxPoolSize);
+            if (minIdle > maxPoolSize) minIdle = maxPoolSize;
+            if (connectionTimeoutMs <= 0) connectionTimeoutMs = 5000L;
+            if (idleTimeoutMs <= 0) idleTimeoutMs = 300000L;
+            if (maxLifetimeMs <= 0) maxLifetimeMs = 1200000L;
+            if (leakDetectionThresholdMs < 0) leakDetectionThresholdMs = 0L;
+        }
+
+        public Database(String url, String username, String password, int maxPoolSize) {
+            this(url, username, password, maxPoolSize, Math.min(5, maxPoolSize),
+                    5000L, 300000L, 1200000L, 10000L);
+        }
+    }
 
     public record Security(
             String jwtSecret,

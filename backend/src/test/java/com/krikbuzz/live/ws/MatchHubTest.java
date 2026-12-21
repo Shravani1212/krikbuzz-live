@@ -232,4 +232,53 @@ class MatchHubTest {
         assertEquals(0, hub.connectedCount("demo"));
         verify(slow).close(argThat(status -> status.getCode() == CloseStatus.SESSION_NOT_RELIABLE.getCode()));
     }
+
+    @Test
+    void slowSessionDoesNotBlockHealthyClientWithVirtualThreads() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 0)).thenReturn(List.of());
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 500), executor);
+
+            CountDownLatch healthyReceived = new CountDownLatch(1);
+            CountDownLatch releaseSlow = new CountDownLatch(1);
+
+            WebSocketSession slow = mock(WebSocketSession.class);
+            when(slow.getId()).thenReturn("slow");
+            when(slow.isOpen()).thenReturn(true);
+            doAnswer(inv -> {
+                releaseSlow.await(5, TimeUnit.SECONDS);
+                return null;
+            }).when(slow).sendMessage(any(WebSocketMessage.class));
+
+            List<String> healthySent = Collections.synchronizedList(new ArrayList<>());
+            WebSocketSession healthy = mock(WebSocketSession.class);
+            when(healthy.getId()).thenReturn("healthy");
+            when(healthy.isOpen()).thenReturn(true);
+            doAnswer(inv -> {
+                WebSocketMessage<?> msg = inv.getArgument(0);
+                if (msg instanceof TextMessage tm) {
+                    healthySent.add(tm.getPayload());
+                    healthyReceived.countDown();
+                }
+                return null;
+            }).when(healthy).sendMessage(any(WebSocketMessage.class));
+
+            hub.register("demo", 0, slow);
+            hub.register("demo", 0, healthy);
+
+            long startMs = System.currentTimeMillis();
+            MatchHub.BroadcastMetrics metrics = hub.broadcastBall("demo", ballDto(1));
+            long handoffMs = System.currentTimeMillis() - startMs;
+
+            assertEquals(2, metrics.clients());
+            assertTrue(handoffMs < 200, "Broadcast handoff should not block on slow session, took " + handoffMs + "ms");
+            assertTrue(healthyReceived.await(500, TimeUnit.MILLISECONDS),
+                    "Healthy client must receive ball while slow session is still blocked");
+            assertEquals(1, healthySent.size());
+
+            releaseSlow.countDown();
+        }
+    }
 }

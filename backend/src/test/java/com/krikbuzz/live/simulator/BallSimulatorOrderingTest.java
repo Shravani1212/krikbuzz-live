@@ -81,6 +81,8 @@ class BallSimulatorOrderingTest {
         assertNotNull(dto);
         assertTrue(dto.legal());
         assertEquals(6, dto.ballInOver());
+        assertTrue(dto.createdTs() > 0);
+        assertTrue(dto.serverTs() >= dto.createdTs());
 
         // Ball broadcast MUST happen strictly before scoring/leaderboard broadcast.
         InOrder order = inOrder(matchHub, predictionService);

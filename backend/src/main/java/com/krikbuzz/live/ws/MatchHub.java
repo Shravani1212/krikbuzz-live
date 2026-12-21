@@ -8,6 +8,8 @@ import com.krikbuzz.live.match.BallDto;
 import com.krikbuzz.live.match.BallRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -21,6 +23,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.Executor;
 
 @Component
 public class MatchHub {
@@ -29,6 +32,7 @@ public class MatchHub {
 
     private final BallRepository ballRepository;
     private final ObjectMapper objectMapper;
+    private final Executor sendExecutor;
     private final int replayCacheSize;
     private final int maxSessionBufferSize;
     private final int sendTimeLimitMs;
@@ -39,16 +43,28 @@ public class MatchHub {
     private final ConcurrentHashMap<String, String> matchBySessionId = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ReplayCache> replayCaches = new ConcurrentHashMap<>();
 
+    @Autowired
     public MatchHub(BallRepository ballRepository,
                     ObjectMapper objectMapper,
-                    AppProperties props) {
+                    AppProperties props,
+                    @Qualifier("wsSendExecutor") Executor sendExecutor) {
         this.ballRepository = ballRepository;
         this.objectMapper = objectMapper;
+        this.sendExecutor = sendExecutor;
         AppProperties.WebSocket ws = props.websocket();
         this.replayCacheSize = ws.replayCacheSize();
         this.maxSessionBufferSize = ws.maxSessionBufferSize();
         this.sendTimeLimitMs = ws.sendTimeLimitMs();
         this.sendBufferSizeBytes = ws.sendBufferSizeBytes();
+    }
+
+    /**
+     * Convenience constructor for synchronous unit tests.
+     */
+    public MatchHub(BallRepository ballRepository,
+                    ObjectMapper objectMapper,
+                    AppProperties props) {
+        this(ballRepository, objectMapper, props, Runnable::run);
     }
 
     public void register(String matchId, int since, WebSocketSession rawSession) {
@@ -98,16 +114,21 @@ public class MatchHub {
     }
 
     /**
-     * Serializes a ball once, stores it in the replay cache, and fans out the same JSON string to all clients.
-     * Never throws so it cannot disrupt the simulator loop.
+     * Serializes a ball once, stores it in the replay cache, and enqueues the same JSON string
+     * for async per-session delivery. Never throws so it cannot disrupt the simulator loop.
      */
-    public void broadcastBall(String matchId, BallDto ball) {
+    public BroadcastMetrics broadcastBall(String matchId, BallDto ball) {
+        long startNanos = System.nanoTime();
         try {
             String json = objectMapper.writeValueAsString(ball);
             cacheBall(matchId, ball.seq(), json);
-            deliverToRoom(matchId, new QueuedMessage(true, ball.seq(), json));
+            int clients = deliverToRoom(matchId, new QueuedMessage(true, ball.seq(), json));
+            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+            return new BroadcastMetrics(clients, elapsedMs);
         } catch (Exception ex) {
+            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
             log.error("Failed to broadcast ball seq={} for match {}: {}", ball.seq(), matchId, ex.getMessage());
+            return new BroadcastMetrics(0, elapsedMs);
         }
     }
 
@@ -152,16 +173,22 @@ public class MatchHub {
         return room == null ? 0 : room.size();
     }
 
-    private void deliverToRoom(String matchId, QueuedMessage message) {
+    private int deliverToRoom(String matchId, QueuedMessage message) {
         Set<ClientSession> room = rooms.get(matchId);
         if (room == null || room.isEmpty()) {
-            return;
+            return 0;
         }
+        int handedOff = 0;
         for (ClientSession client : room) {
-            if (!client.deliver(message)) {
-                unregister(client.id());
+            String sessionId = client.id();
+            boolean accepted = client.deliver(message, sendExecutor, () -> unregister(sessionId));
+            if (accepted) {
+                handedOff++;
+            } else {
+                unregister(sessionId);
             }
         }
+        return handedOff;
     }
 
     private void cacheBall(String matchId, int seq, String json) {
@@ -202,6 +229,8 @@ public class MatchHub {
                 ConcurrentWebSocketSessionDecorator.OverflowStrategy.TERMINATE
         );
     }
+
+    public record BroadcastMetrics(int clients, long broadcastMs) {}
 
     enum State {
         REPLAYING,
@@ -265,15 +294,19 @@ public class MatchHub {
         private final WebSocketSession session;
         private final Object lock = new Object();
         private final ArrayDeque<QueuedMessage> buffer = new ArrayDeque<>();
+        private final ArrayDeque<QueuedMessage> outbound = new ArrayDeque<>();
         private final int maxBufferSize;
 
         private State state = State.REPLAYING;
         private int lastSentSeq;
+        private int lastEnqueuedSeq;
+        private boolean draining = false;
         private boolean closed = false;
 
         ClientSession(WebSocketSession session, int since, int maxBufferSize) {
             this.session = session;
             this.lastSentSeq = since;
+            this.lastEnqueuedSeq = since;
             this.maxBufferSize = maxBufferSize;
         }
 
@@ -294,6 +327,7 @@ public class MatchHub {
                     return false;
                 }
                 lastSentSeq = seq;
+                lastEnqueuedSeq = seq;
                 return true;
             }
         }
@@ -314,6 +348,7 @@ public class MatchHub {
                             return false;
                         }
                         lastSentSeq = msg.seq();
+                        lastEnqueuedSeq = msg.seq();
                     } else {
                         if (!sendTextLocked(msg.json())) {
                             return false;
@@ -325,8 +360,9 @@ public class MatchHub {
             }
         }
 
-        boolean deliver(QueuedMessage msg) {
+        boolean deliver(QueuedMessage msg, Executor sendExecutor, Runnable onEvict) {
             boolean overflow = false;
+            boolean startDrain = false;
             synchronized (lock) {
                 if (closed || !session.isOpen()) {
                     closed = true;
@@ -342,22 +378,82 @@ public class MatchHub {
                     }
                 } else {
                     if (msg.isBall()) {
-                        if (msg.seq() <= lastSentSeq) {
+                        if (msg.seq() <= lastEnqueuedSeq) {
                             return true;
                         }
-                        if (!sendTextLocked(msg.json())) {
-                            return false;
-                        }
-                        lastSentSeq = msg.seq();
-                        return true;
+                        lastEnqueuedSeq = msg.seq();
                     }
-                    return sendTextLocked(msg.json());
+                    if (outbound.size() >= maxBufferSize) {
+                        closed = true;
+                        outbound.clear();
+                        overflow = true;
+                    } else {
+                        outbound.addLast(msg);
+                        if (!draining) {
+                            draining = true;
+                            startDrain = true;
+                        }
+                    }
                 }
             }
             if (overflow) {
-                closeQuietly(CloseStatus.SESSION_NOT_RELIABLE.withReason("Replay buffer overflow"));
+                closeQuietly(CloseStatus.SESSION_NOT_RELIABLE.withReason("Session buffer overflow"));
+                return false;
             }
-            return false;
+            if (startDrain) {
+                try {
+                    sendExecutor.execute(() -> drainOutbound(onEvict));
+                } catch (Exception ex) {
+                    synchronized (lock) {
+                        closed = true;
+                        draining = false;
+                        outbound.clear();
+                    }
+                    closeQuietly(CloseStatus.SERVER_ERROR.withReason("Send executor unavailable"));
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void drainOutbound(Runnable onEvict) {
+            boolean shouldEvict = false;
+            while (true) {
+                QueuedMessage next;
+                synchronized (lock) {
+                    if (closed || !session.isOpen()) {
+                        closed = true;
+                        draining = false;
+                        outbound.clear();
+                        shouldEvict = true;
+                        break;
+                    }
+                    next = outbound.pollFirst();
+                    if (next == null) {
+                        draining = false;
+                        break;
+                    }
+                }
+                if (!sendTextOutsideLock(next.json())) {
+                    synchronized (lock) {
+                        closed = true;
+                        draining = false;
+                        outbound.clear();
+                    }
+                    shouldEvict = true;
+                    break;
+                }
+                if (next.isBall()) {
+                    synchronized (lock) {
+                        if (next.seq() > lastSentSeq) {
+                            lastSentSeq = next.seq();
+                        }
+                    }
+                }
+            }
+            if (shouldEvict) {
+                onEvict.run();
+            }
         }
 
         boolean sendPing(PingMessage ping) {
@@ -383,6 +479,16 @@ public class MatchHub {
                 return true;
             } catch (IOException | SessionLimitExceededException | IllegalStateException ex) {
                 closed = true;
+                closeQuietly(CloseStatus.SESSION_NOT_RELIABLE.withReason("Send failed"));
+                return false;
+            }
+        }
+
+        private boolean sendTextOutsideLock(String json) {
+            try {
+                session.sendMessage(new TextMessage(json));
+                return true;
+            } catch (IOException | SessionLimitExceededException | IllegalStateException ex) {
                 closeQuietly(CloseStatus.SESSION_NOT_RELIABLE.withReason("Send failed"));
                 return false;
             }
