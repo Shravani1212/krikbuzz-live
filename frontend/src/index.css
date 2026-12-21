@@ -403,27 +403,42 @@
 @keyframes kbMomentBanner {
   0% {
     opacity: 0;
-    transform: translate3d(0, -18px, 0) scale(0.86);
+    transform: translate3d(0, 22px, 0) scale(0.84);
   }
-  18% {
+  16% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1.04);
+    transform: translate3d(0, 0, 0) scale(1.07);
   }
-  28% {
+  26% {
     transform: translate3d(0, 0, 0) scale(1);
   }
-  82% {
+  84% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -12px, 0) scale(0.94);
+    transform: translate3d(0, -10px, 0) scale(0.94);
   }
 }
 
 .kb-moment-banner {
-  animation: kbMomentBanner 1200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: kbMomentBanner 1450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes kbMomentPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.kb-moment-halo {
+  animation: kbMomentPulse 700ms ease-in-out infinite;
 }
 
 @keyframes kbBurstParticle {

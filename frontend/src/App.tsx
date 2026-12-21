@@ -17,6 +17,11 @@ import { DEFAULT_MATCH_ID } from './config';
 import { useAuth } from './context/AuthContext';
 import { useMatchSocket } from './hooks/useMatchSocket';
 import type { MatchTab } from './types';
+import {
+  bindAudioUnlock,
+  loadSfxEnabled,
+  saveSfxEnabled,
+} from './utils/momentSounds';
 
 const TABS: { id: MatchTab; label: string }[] = [
   { id: 'live', label: 'Live' },
@@ -30,9 +35,22 @@ export function App() {
   const [activeTab, setActiveTab] = useState<MatchTab>('live');
   const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(null);
   const [showMobilePitch, setShowMobilePitch] = useState(false);
+  const [sfxEnabled, setSfxEnabled] = useState<boolean>(() => loadSfxEnabled());
   const [hidden, setHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
+
+  useEffect(() => {
+    bindAudioUnlock();
+  }, []);
+
+  const toggleSfx = () => {
+    setSfxEnabled((prev) => {
+      const next = !prev;
+      saveSfxEnabled(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onVis = () => setHidden(document.hidden);
@@ -155,6 +173,48 @@ export function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleSfx}
+              aria-pressed={sfxEnabled}
+              aria-label={`Moment sound effects ${sfxEnabled ? 'on' : 'off'}`}
+              title={sfxEnabled ? 'Mute moment sounds' : 'Enable moment sounds'}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-fg shadow-soft transition hover:border-primaryFrom hover:bg-cardSubtle sm:px-3"
+            >
+              {sfxEnabled ? (
+                <svg
+                  className="h-3.5 w-3.5 text-primaryFrom"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              ) : (
+                <svg
+                  className="h-3.5 w-3.5 text-muted"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <line x1="23" y1="9" x2="17" y2="15" />
+                  <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+              )}
+              <span className="hidden sm:inline">{sfxEnabled ? 'SFX On' : 'SFX Off'}</span>
+              <span className="sr-only sm:hidden">{sfxEnabled ? 'SFX On' : 'SFX Off'}</span>
+            </button>
             <ThemeToggle />
             {user ? (
               <>
@@ -343,7 +403,7 @@ export function App() {
       </footer>
 
       {/* Moment toast pinned to bottom, pointer-events: none, never covers the scoreboard */}
-      <MomentOverlay event={momentEvent} />
+      <MomentOverlay event={momentEvent} soundEnabled={sfxEnabled} />
 
       <AskChatbotWidget matchId={match?.id ?? DEFAULT_MATCH_ID} />
 
