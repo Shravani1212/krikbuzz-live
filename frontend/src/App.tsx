@@ -3,6 +3,7 @@ import { AskChatbotWidget } from './components/AskChatbotWidget';
 import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
 import { CricketBall, PitchGraphic } from './components/CricketAssets';
+import { HeroVideoBanner } from './components/HeroVideoBanner';
 import { LeaderboardTab } from './components/LeaderboardTab';
 import { getBallChipMeta, LiveFeed } from './components/LiveFeed';
 import { MatchCharts } from './components/MatchCharts';
@@ -189,6 +190,9 @@ export function App() {
           </div>
         </div>
       </header>
+
+      {/* Featured home page stadium video banner */}
+      <HeroVideoBanner match={match} status={status} />
 
       {/* Full-width sticky scoreboard (compact single row on mobile) */}
       <ScoreboardHeader
