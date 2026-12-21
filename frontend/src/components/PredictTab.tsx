@@ -13,10 +13,30 @@ interface PredictTabProps {
   onLeaderboardRefresh: () => void;
 }
 
-const BUCKETS: { value: PredictionBucket; label: string; hint: string }[] = [
-  { value: '0-5', label: '0–5', hint: 'Tight over' },
-  { value: '6-10', label: '6–10', hint: 'Steady over' },
-  { value: '11+', label: '11+', hint: 'Big over' },
+const BUCKETS: {
+  value: PredictionBucket;
+  label: string;
+  hint: string;
+  gradient: string;
+}[] = [
+  {
+    value: '0-5',
+    label: '0–5',
+    hint: 'Tight over',
+    gradient: 'linear-gradient(135deg, var(--accent-indigo) 0%, var(--accent-blue) 100%)',
+  },
+  {
+    value: '6-10',
+    label: '6–10',
+    hint: 'Steady over',
+    gradient: 'linear-gradient(135deg, var(--btn-from) 0%, var(--accent-magenta) 100%)',
+  },
+  {
+    value: '11+',
+    label: '11+',
+    hint: 'Big over',
+    gradient: 'linear-gradient(135deg, var(--accent-teal-strong) 0%, var(--accent-green-strong) 100%)',
+  },
 ];
 
 export function PredictTab({
@@ -47,7 +67,11 @@ export function PredictTab({
     const inningsEnded = legalBalls >= oversLimit * 6 || wickets >= 10;
 
     if (!match || match.status === 'COMPLETED' || inningsEnded) {
-      return { innings: currentInnings, over: null as number | null, lockedReason: 'Innings finished — waiting for next innings.' };
+      return {
+        innings: currentInnings,
+        over: null as number | null,
+        lockedReason: 'Innings finished — waiting for next innings.',
+      };
     }
 
     for (let o = 0; o < oversLimit; o++) {
@@ -55,7 +79,11 @@ export function PredictTab({
         return { innings: currentInnings, over: o, lockedReason: null as string | null };
       }
     }
-    return { innings: currentInnings, over: null as number | null, lockedReason: 'All overs in this innings have started.' };
+    return {
+      innings: currentInnings,
+      over: null as number | null,
+      lockedReason: 'All overs in this innings have started.',
+    };
   }, [balls, currentInnings, match, oversLimit]);
 
   const existingForTarget = useMemo(() => {
@@ -137,46 +165,48 @@ export function PredictTab({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-emerald-800/60 bg-[#0E1A16] p-4 sm:p-5">
+      <section className="kb-card rounded-panel p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-slate-50">Predict the Next Over</h2>
-            <p className="mt-0.5 text-xs text-slate-300">
-              10 pts exact bucket · 3 pts adjacent bucket · locks on the first delivery (including wides).
+            <h2 className="text-lg font-extrabold text-fg">Predict the Next Over</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              10 pts exact · 3 pts adjacent bucket · locks on the first delivery (including wides).
             </p>
           </div>
           {targetOverInfo.over !== null ? (
-            <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-300 tabular-nums">
+            <span className="shrink-0 rounded-full border border-[var(--accent-indigo)]/35 bg-cardSubtle px-3 py-1 text-xs font-bold text-[var(--accent-indigo)] dark:text-[#c5c1ff] tabular-nums">
               Inn {targetOverInfo.innings} · Over {targetOverInfo.over}
             </span>
           ) : (
-            <span className="rounded-full border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-bold text-slate-200">
+            <span className="shrink-0 rounded-full border border-line bg-cardSubtle px-3 py-1 text-xs font-bold text-muted">
               LOCKED
             </span>
           )}
         </div>
 
         {!user && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-700/50 bg-[#08120F] p-3.5 text-sm">
-            <span className="text-slate-200">Sign in to lock your over predictions and earn points.</span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-cardSubtle p-4 text-sm">
+            <span className="font-medium text-fg">
+              Sign in to lock your over predictions and earn points.
+            </span>
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-[#052e16] hover:bg-emerald-400"
+              className="kb-btn-primary rounded-xl px-4 py-2 text-xs font-bold"
             >
-              Sign in
+              Sign In
             </button>
           </div>
         )}
 
         {targetOverInfo.lockedReason && (
-          <div className="mt-4 rounded-xl border border-slate-700 bg-slate-900/70 p-3.5 text-sm font-medium text-slate-200">
-            🔒 {targetOverInfo.lockedReason}
+          <div className="mt-4 rounded-2xl border border-line bg-cardSubtle p-4 text-sm font-semibold text-muted">
+            {targetOverInfo.lockedReason}
           </div>
         )}
 
         {targetOverInfo.over !== null && (
-          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
             {BUCKETS.map((b) => {
               const chosen = existingForTarget?.bucket === b.value;
               const disabled = Boolean(existingForTarget) || submittingBucket !== null;
@@ -186,14 +216,17 @@ export function PredictTab({
                   type="button"
                   disabled={disabled}
                   onClick={() => handlePredict(b.value)}
-                  className={`flex flex-col items-center justify-center rounded-xl border px-2 py-4 text-center transition ${
+                  style={{ background: b.gradient }}
+                  className={`flex flex-col items-center justify-center rounded-card px-2 py-5 text-center text-white shadow-soft transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 disabled:cursor-not-allowed sm:py-6 ${
                     chosen
-                      ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
-                      : 'border-emerald-800/80 bg-[#08120F] text-slate-100 hover:border-amber-400/70 hover:bg-amber-500/10'
-                  } disabled:cursor-not-allowed disabled:opacity-60`}
+                      ? 'ring-4 ring-[var(--focus-ring)]/60 opacity-100'
+                      : existingForTarget
+                        ? 'opacity-45'
+                        : 'opacity-100'
+                  }`}
                 >
-                  <span className="text-xl font-extrabold tabular-nums sm:text-2xl">{b.label}</span>
-                  <span className="mt-1 text-[11px] font-medium text-slate-300">
+                  <span className="text-xl font-extrabold tabular-nums sm:text-3xl">{b.label}</span>
+                  <span className="mt-1 text-[11px] font-semibold text-white/95 sm:text-xs">
                     {submittingBucket === b.value ? 'Saving...' : chosen ? 'Locked in' : b.hint}
                   </span>
                 </button>
@@ -203,19 +236,22 @@ export function PredictTab({
         )}
 
         {existingForTarget && (
-          <p className="mt-3 text-xs font-medium text-emerald-300">
-            🔒 Prediction locked: <strong className="text-white">{existingForTarget.bucket}</strong> for
-            Innings {existingForTarget.innings}, Over {existingForTarget.over}.
+          <p className="mt-4 text-xs font-semibold text-[var(--accent-green-strong)] dark:text-[#b7eb9e]">
+            Prediction locked: <strong>{existingForTarget.bucket}</strong> runs for Innings{' '}
+            {existingForTarget.innings}, Over {existingForTarget.over}.
           </p>
         )}
 
         {submitSuccess && (
-          <p role="status" className="mt-3 text-xs font-medium text-emerald-300">
+          <p role="status" className="mt-3 text-xs font-semibold text-[var(--accent-green-strong)] dark:text-[#b7eb9e]">
             {submitSuccess}
           </p>
         )}
         {submitError && (
-          <div role="alert" className="mt-3 rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-xs text-red-200">
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-[var(--accent-red)]/35 bg-[var(--accent-red-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-red-text)]"
+          >
             {submitError}
           </div>
         )}
@@ -223,14 +259,14 @@ export function PredictTab({
 
       <section aria-label="My prediction history" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-slate-300">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
             My Predictions (Game #{gameNumber})
           </h3>
           {token && (
             <button
               type="button"
               onClick={loadHistory}
-              className="text-xs font-semibold text-emerald-400 hover:underline"
+              className="text-xs font-bold text-[var(--accent-indigo)] dark:text-[#b8b4ff] hover:underline"
             >
               Refresh
             </button>
@@ -252,30 +288,32 @@ export function PredictTab({
             description="Pick a runs bucket above before the next over starts."
           />
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {[...predictions].reverse().map((p) => {
-              const badge =
+              const badgeClass =
                 p.outcome === 'EXACT'
-                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                  ? 'bg-[var(--accent-green-strong)] text-white'
                   : p.outcome === 'ADJACENT'
-                    ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                    ? 'bg-[var(--accent-amber)] text-white'
                     : p.outcome === 'MISS'
-                      ? 'border-red-400/40 bg-red-950/40 text-red-200'
-                      : 'border-slate-600 bg-slate-800/80 text-slate-200';
+                      ? 'bg-[var(--accent-red-soft)] text-[var(--accent-red-text)] border border-[var(--accent-red)]/30'
+                      : 'bg-cardSubtle text-muted border border-line';
               return (
                 <li
                   key={p.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-emerald-900/60 bg-[#0E1A16] px-4 py-3 text-sm"
+                  className="kb-card flex items-center justify-between gap-3 rounded-card px-4 py-3.5 text-sm"
                 >
                   <div>
-                    <p className="font-semibold text-slate-100 tabular-nums">
+                    <p className="font-bold text-fg tabular-nums">
                       Innings {p.innings} · Over {p.over}
                     </p>
-                    <p className="text-xs text-slate-300">
-                      Predicted <strong className="text-amber-300">{p.bucket}</strong> runs
+                    <p className="text-xs text-muted">
+                      Predicted <strong className="text-fg">{p.bucket}</strong> runs
                     </p>
                   </div>
-                  <span className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums ${badge}`}>
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold tabular-nums ${badgeClass}`}
+                  >
                     {p.outcome === 'PENDING' ? 'PENDING' : `${p.outcome} (+${p.points ?? 0})`}
                   </span>
                 </li>

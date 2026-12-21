@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { BallDto } from '../types';
 import { EmptyState, ErrorState, LoadingSkeleton } from './StatusStates';
 
@@ -10,52 +11,68 @@ interface LiveFeedProps {
   onRetry: () => void;
 }
 
-function getChipMeta(ball: BallDto): { label: string; className: string; ariaLabel: string } {
+function getChipMeta(ball: BallDto): {
+  label: string;
+  style: CSSProperties;
+  extraClass: string;
+  ariaLabel: string;
+} {
   if (ball.wicket) {
     return {
       label: 'W',
-      className: 'bg-red-600 text-white border-red-400/70',
+      style: { backgroundColor: 'var(--accent-red-strong)', color: '#ffffff', borderColor: 'var(--accent-red)' },
+      extraClass: '',
       ariaLabel: `Wicket${ball.wicketType ? `, ${ball.wicketType}` : ''}`,
     };
   }
   if (ball.extraType === 'WIDE') {
     return {
       label: 'Wd',
-      className: 'bg-slate-600 text-slate-100 border-slate-400/60',
+      style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
+      extraClass: '',
       ariaLabel: `Wide, ${ball.totalRuns} extra runs`,
     };
   }
   if (ball.extraType === 'NO_BALL') {
     return {
       label: 'Nb',
-      className: 'bg-amber-600 text-slate-950 border-amber-300/70',
+      style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
+      extraClass: '',
       ariaLabel: `No ball, ${ball.totalRuns} total runs`,
     };
   }
   if (ball.runsBatter === 6) {
     return {
       label: '6',
-      className: 'bg-amber-400 text-[#1a1300] border-amber-200',
+      style: { backgroundColor: 'var(--accent-green-strong)', color: '#ffffff', borderColor: 'var(--accent-green)' },
+      extraClass: 'shadow-glowGreen',
       ariaLabel: 'Six runs',
     };
   }
   if (ball.runsBatter === 4) {
     return {
       label: '4',
-      className: 'bg-emerald-500 text-[#052e16] border-emerald-300',
+      style: { backgroundColor: 'var(--accent-teal-strong)', color: '#ffffff', borderColor: 'var(--accent-teal)' },
+      extraClass: '',
       ariaLabel: 'Four runs',
     };
   }
   if (ball.runsBatter === 0) {
     return {
       label: '0',
-      className: 'bg-slate-800 text-slate-200 border-slate-600',
+      style: {
+        backgroundColor: 'var(--chip-dot-bg)',
+        color: 'var(--chip-dot-text)',
+        borderColor: 'var(--chip-dot-border)',
+      },
+      extraClass: '',
       ariaLabel: 'Dot ball, 0 runs',
     };
   }
   return {
     label: String(ball.runsBatter),
-    className: 'bg-emerald-900/80 text-emerald-100 border-emerald-600/60',
+    style: { backgroundColor: 'var(--accent-blue)', color: '#ffffff', borderColor: 'var(--accent-blue)' },
+    extraClass: '',
     ariaLabel: `${ball.runsBatter} ${ball.runsBatter === 1 ? 'run' : 'runs'}`,
   };
 }
@@ -79,7 +96,6 @@ export function LiveFeed({
     );
   }
 
-  // Group newest-first while preserving over dividers between overs/innings.
   const ordered = [...balls].reverse();
   const overTotals = new Map<string, { runs: number; wickets: number }>();
   for (const b of balls) {
@@ -93,74 +109,93 @@ export function LiveFeed({
 
   return (
     <div className="space-y-3">
-      {/* Screen-reader live region for latest commentary */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {latestCommentary}
       </div>
 
-      <ol className="space-y-2.5" aria-label="Ball-by-ball commentary feed">
+      <ol className="space-y-3" aria-label="Ball-by-ball commentary feed">
         {ordered.map((ball, idx) => {
           const chip = getChipMeta(ball);
           const isNew = latestLiveSeq === ball.seq;
-          const isBoundary = ball.runsBatter === 4 || ball.runsBatter === 6;
+          const isFour = ball.runsBatter === 4 && !ball.wicket;
+          const isSix = ball.runsBatter === 6 && !ball.wicket;
           const prevBall = idx > 0 ? ordered[idx - 1] : null;
           const showOverDivider =
             !prevBall || prevBall.over !== ball.over || prevBall.innings !== ball.innings;
-          const overKey = `${ball.innings}-${ball.over}`;
-          const summary = overTotals.get(overKey);
+          const summary = overTotals.get(`${ball.innings}-${ball.over}`);
 
           const cardAnimation = isNew
             ? ball.wicket
               ? 'animate-wicketFlash'
-              : isBoundary
+              : isSix
                 ? 'animate-ballIn animate-boundaryGlow'
-                : 'animate-ballIn'
+                : isFour
+                  ? 'animate-ballIn animate-fourGlow'
+                  : 'animate-ballIn'
             : '';
 
-          const borderAccent = ball.wicket
-            ? 'border-red-500/60'
-            : isBoundary
-              ? 'border-amber-400/50'
-              : 'border-emerald-900/60';
+          const borderStyle: CSSProperties = ball.wicket
+            ? { borderColor: 'var(--accent-red)' }
+            : isSix
+              ? { borderColor: 'var(--accent-green)' }
+              : isFour
+                ? { borderColor: 'var(--accent-teal)' }
+                : {};
 
           return (
             <li key={ball.seq} className="space-y-2.5">
               {showOverDivider && (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-800/60 bg-[#0F1E19] px-3 py-1.5 text-xs font-semibold text-emerald-300">
-                  <span>
-                    Innings {ball.innings} · Over {ball.over}
-                  </span>
-                  {summary && (
-                    <span className="tabular-nums text-amber-300">
-                      {summary.runs} {summary.runs === 1 ? 'run' : 'runs'} · {summary.wickets} wkt
+                <div className="flex items-center gap-3 py-1">
+                  <span
+                    className="h-px flex-1"
+                    style={{ backgroundColor: 'var(--accent-indigo)', opacity: 0.45 }}
+                    aria-hidden="true"
+                  />
+                  <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--accent-indigo)]/40 bg-card px-3 py-1 text-xs font-bold shadow-soft">
+                    <span className="text-[var(--accent-indigo)] dark:text-[#b8b4ff]">
+                      Inn {ball.innings} · Over {ball.over}
                     </span>
-                  )}
+                    {summary && (
+                      <span className="tabular-nums text-muted">
+                        {summary.runs} {summary.runs === 1 ? 'run' : 'runs'} · {summary.wickets} wkt
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className="h-px flex-1"
+                    style={{ backgroundColor: 'var(--accent-indigo)', opacity: 0.45 }}
+                    aria-hidden="true"
+                  />
                 </div>
               )}
 
               <article
-                className={`flex items-start gap-3 rounded-xl border bg-[#0E1A16] p-3.5 transition ${borderAccent} ${cardAnimation}`}
+                style={borderStyle}
+                className={`kb-card flex items-start gap-3.5 rounded-card p-4 ${cardAnimation}`}
               >
                 <div className="flex shrink-0 flex-col items-center gap-1">
                   <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${chip.className}`}
+                    style={chip.style}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${chip.extraClass}`}
                     aria-label={chip.ariaLabel}
                   >
                     {chip.label}
                   </span>
-                  <span className="tabular-nums text-[11px] font-medium text-slate-400">
+                  <span className="tabular-nums text-[11px] font-semibold text-muted">
                     {ball.over}.{ball.ballInOver}
                   </span>
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-100">
+                    <p className="text-sm font-bold text-fg">
                       {ball.bowler} to {ball.batter}
                     </p>
-                    <span className="tabular-nums text-[11px] text-slate-400">#{ball.seq}</span>
+                    <span className="tabular-nums text-[11px] font-semibold text-muted">
+                      #{ball.seq}
+                    </span>
                   </div>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-300">
+                  <p className="mt-1 break-words text-sm leading-relaxed text-muted">
                     {ball.commentary ??
                       (ball.wicket
                         ? `Wicket! ${ball.batter} out (${ball.wicketType ?? 'out'}).`

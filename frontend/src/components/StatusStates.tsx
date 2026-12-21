@@ -3,30 +3,30 @@ import type { ConnectionStatus } from '../types';
 export function ConnectionPill({ status }: { status: ConnectionStatus }) {
   const styles: Record<ConnectionStatus, { wrap: string; dot: string; label: string }> = {
     live: {
-      wrap: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-      dot: 'bg-emerald-400 animate-pulse',
-      label: 'LIVE',
+      wrap: 'border-[var(--accent-green)]/40 bg-[var(--accent-green)]/12 text-[var(--accent-green-strong)] dark:text-[#b7eb9e]',
+      dot: 'bg-[var(--accent-green)] animate-pulse',
+      label: 'Live',
     },
     connecting: {
-      wrap: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
-      dot: 'bg-amber-400 animate-pulse',
+      wrap: 'border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)] text-[var(--accent-amber-text)]',
+      dot: 'bg-[#f59e0b] animate-pulse',
       label: 'Connecting',
     },
     reconnecting: {
-      wrap: 'border-amber-500/50 bg-amber-500/20 text-amber-200',
-      dot: 'bg-amber-400 animate-ping',
+      wrap: 'border-[var(--accent-amber)]/50 bg-[var(--accent-amber-soft)] text-[var(--accent-amber-text)]',
+      dot: 'bg-[#f59e0b] animate-ping',
       label: 'Reconnecting',
     },
     offline: {
-      wrap: 'border-red-500/40 bg-red-500/15 text-red-200',
-      dot: 'bg-red-400',
+      wrap: 'border-[var(--accent-red)]/40 bg-[var(--accent-red-soft)] text-[var(--accent-red-text)]',
+      dot: 'bg-[var(--accent-red)]',
       label: 'Offline',
     },
   };
   const cfg = styles[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-wide ${cfg.wrap}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tracking-wide ${cfg.wrap}`}
       aria-label={`Connection status: ${cfg.label}`}
     >
       <span className={`h-2 w-2 rounded-full ${cfg.dot}`} aria-hidden="true" />
@@ -40,15 +40,12 @@ export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
     <div className="space-y-3" role="status" aria-label="Loading content">
       <span className="sr-only">Loading...</span>
       {Array.from({ length: rows }).map((_, i) => (
-        <div
-          key={i}
-          className="animate-pulse rounded-xl border border-emerald-900/50 bg-[#0F1C18] p-4"
-        >
+        <div key={i} className="kb-card animate-pulse rounded-card p-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-full bg-emerald-900/60" />
+            <div className="h-10 w-10 rounded-full bg-cardSubtle" />
             <div className="flex-1 space-y-2">
-              <div className="h-3.5 w-2/5 rounded bg-emerald-900/60" />
-              <div className="h-3 w-4/5 rounded bg-emerald-950" />
+              <div className="h-3.5 w-2/5 rounded-full bg-cardSubtle" />
+              <div className="h-3 w-4/5 rounded-full bg-cardSubtle" />
             </div>
           </div>
         </div>
@@ -59,9 +56,9 @@ export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
 
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-emerald-800/60 bg-[#0B1512] p-8 text-center">
-      <p className="text-base font-semibold text-slate-100">{title}</p>
-      <p className="mt-1 text-sm text-slate-300">{description}</p>
+    <div className="rounded-card border border-dashed border-line bg-card/70 p-8 text-center shadow-soft">
+      <p className="text-base font-bold text-fg">{title}</p>
+      <p className="mt-1 text-sm text-muted">{description}</p>
     </div>
   );
 }
@@ -76,14 +73,14 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded-xl border border-red-500/40 bg-red-950/30 p-4 text-sm text-red-100"
+      className="rounded-card border border-[var(--accent-red)]/35 bg-[var(--accent-red-soft)] p-4 text-sm text-[var(--accent-red-text)]"
     >
-      <p className="font-medium">{message}</p>
+      <p className="font-semibold">{message}</p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-3 inline-flex items-center rounded-lg border border-red-400/50 bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-100 hover:bg-red-500/30"
+          className="mt-3 inline-flex items-center rounded-xl bg-[var(--accent-red-strong)] px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
         >
           Retry
         </button>

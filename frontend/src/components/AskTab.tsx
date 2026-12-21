@@ -54,13 +54,13 @@ export function AskTab({ matchId }: { matchId: string }) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-emerald-800/60 bg-[#0E1A16] p-4">
-        <h2 className="text-lg font-bold text-slate-50">Ask the Match</h2>
-        <p className="mt-0.5 text-xs text-slate-300">
+      <section className="kb-card rounded-panel p-5">
+        <h2 className="text-lg font-extrabold text-fg">Ask the Match</h2>
+        <p className="mt-0.5 text-xs text-muted">
           Answers are grounded strictly in this match&apos;s recorded ball-by-ball data.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-3 flex gap-2" noValidate>
+        <form onSubmit={handleSubmit} className="mt-3.5 flex gap-2" noValidate>
           <label htmlFor="ask-input" className="sr-only">
             Ask a question about this match
           </label>
@@ -71,25 +71,25 @@ export function AskTab({ matchId }: { matchId: string }) {
             onChange={(e) => setQuestion(e.target.value)}
             maxLength={300}
             placeholder="Who is the top scorer?"
-            className="min-w-0 flex-1 rounded-xl border border-emerald-800/80 bg-[#070D0B] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 focus:border-emerald-400"
+            className="kb-input min-w-0 flex-1 rounded-xl px-4 py-2.5 text-sm"
           />
           <button
             type="submit"
             disabled={asking}
-            className="shrink-0 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-[#1a1300] transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="kb-btn-primary shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {asking ? 'Asking...' : 'Ask'}
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap gap-2" aria-label="Suggested questions">
+        <div className="mt-3.5 flex flex-wrap gap-2" aria-label="Suggested questions">
           {SUGGESTIONS.map((s) => (
             <button
               key={s}
               type="button"
               disabled={asking}
               onClick={() => submitQuestion(s)}
-              className="rounded-full border border-emerald-700/70 bg-[#08120F] px-3 py-1.5 text-xs font-medium text-emerald-200 transition hover:border-amber-400/70 hover:text-amber-200 disabled:opacity-50"
+              className="rounded-full border border-line bg-cardSubtle px-3 py-1.5 text-xs font-semibold text-fg transition hover:border-primaryFrom hover:text-[var(--accent-indigo)] dark:hover:text-[#c5c1ff] disabled:opacity-50"
             >
               {s}
             </button>
@@ -100,7 +100,7 @@ export function AskTab({ matchId }: { matchId: string }) {
       {asking && (
         <div
           role="status"
-          className="animate-pulse rounded-xl border border-emerald-800/60 bg-[#0B1512] p-4 text-sm text-emerald-300"
+          className="kb-card animate-pulse rounded-card p-4 text-sm font-semibold text-[var(--accent-indigo)] dark:text-[#c5c1ff]"
         >
           Checking recorded match stats...
         </div>
@@ -123,22 +123,16 @@ export function AskTab({ matchId }: { matchId: string }) {
           {items.map((item) => (
             <li
               key={item.id}
-              className={`rounded-xl border p-4 text-sm ${
+              className={`rounded-card border p-4 text-sm shadow-soft ${
                 item.isRefusal
-                  ? 'border-amber-500/35 bg-amber-500/10'
-                  : 'border-emerald-800/70 bg-[#0E1A16]'
+                  ? 'border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)] text-[var(--accent-amber-text)]'
+                  : 'kb-card text-fg'
               }`}
             >
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <p className={`text-xs font-bold uppercase tracking-wide ${item.isRefusal ? 'opacity-80' : 'text-muted'}`}>
                 {item.question}
               </p>
-              <p
-                className={`mt-1.5 break-words leading-relaxed ${
-                  item.isRefusal ? 'text-amber-100' : 'text-slate-100'
-                }`}
-              >
-                {item.answer}
-              </p>
+              <p className="mt-1.5 break-words leading-relaxed">{item.answer}</p>
             </li>
           ))}
         </ul>

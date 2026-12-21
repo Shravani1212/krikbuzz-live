@@ -6,6 +6,7 @@ import { LeaderboardTab } from './components/LeaderboardTab';
 import { LiveFeed } from './components/LiveFeed';
 import { PredictTab } from './components/PredictTab';
 import { ScoreboardHeader } from './components/ScoreboardHeader';
+import { ThemeToggle } from './components/ThemeToggle';
 import { DEFAULT_MATCH_ID } from './config';
 import { useAuth } from './context/AuthContext';
 import { useMatchSocket } from './hooks/useMatchSocket';
@@ -56,31 +57,48 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#070D0B] text-slate-100">
-      <header className="border-b border-emerald-900/70 bg-[#08120F]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-sm font-black text-[#052e16]"
+    <div className="kb-theme-transition flex min-h-screen flex-col text-fg">
+      <header className="mx-auto w-full max-w-4xl px-3 pt-4 pb-2 sm:px-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="kb-brand-gradient truncate text-lg font-extrabold tracking-tight sm:text-2xl">
+              Krikbuzz Live
+            </h1>
+            {/* Pulse / heartbeat line icon next to brand name */}
+            <svg
+              className="h-5 w-10 shrink-0 sm:h-6 sm:w-14"
+              viewBox="0 0 64 24"
+              fill="none"
               aria-hidden="true"
             >
-              KB
-            </span>
-            <span className="truncate text-lg font-extrabold tracking-tight text-white">
-              Krikbuzz <span className="text-emerald-400">Live</span>
-            </span>
+              <defs>
+                <linearGradient id="kb-pulse-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="var(--accent-indigo)" />
+                  <stop offset="50%" stopColor="var(--primary-from)" />
+                  <stop offset="100%" stopColor="var(--primary-pink)" />
+                </linearGradient>
+              </defs>
+              <polyline
+                points="1 13 18 13 23 5 29 20 34 9 39 15 44 13 63 13"
+                stroke="url(#kb-pulse-grad)"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle />
             {user ? (
               <>
-                <span className="hidden max-w-[140px] truncate text-xs font-medium text-slate-200 sm:inline">
+                <span className="hidden max-w-[120px] truncate text-xs font-semibold text-muted sm:inline">
                   {user.name}
                 </span>
                 <button
                   type="button"
                   onClick={logout}
-                  className="rounded-lg border border-emerald-800 bg-[#0B1512] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-500"
+                  className="rounded-full border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-fg shadow-soft transition hover:border-primaryFrom sm:px-3"
                 >
                   Log out
                 </button>
@@ -90,14 +108,14 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setAuthModal('login')}
-                  className="rounded-lg border border-emerald-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:border-emerald-500"
+                  className="rounded-full border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-fg shadow-soft transition hover:border-primaryFrom sm:px-3"
                 >
                   Log in
                 </button>
                 <button
                   type="button"
                   onClick={() => setAuthModal('signup')}
-                  className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-[#052e16] hover:bg-emerald-400"
+                  className="kb-btn-primary rounded-full px-2.5 py-1.5 text-xs font-bold sm:px-3.5"
                 >
                   Sign up
                 </button>
@@ -114,11 +132,11 @@ export function App() {
         onRetry={retry}
       />
 
-      <nav aria-label="Match sections" className="border-b border-emerald-900/60 bg-[#08120F]">
+      <nav aria-label="Match sections" className="mx-auto mt-3 w-full max-w-4xl px-3 sm:px-4">
         <div
           role="tablist"
           aria-label="Match views"
-          className="mx-auto flex max-w-4xl overflow-x-auto px-2 sm:px-4"
+          className="kb-card flex items-center gap-1 rounded-2xl p-1"
         >
           {TABS.map((tab, idx) => {
             const selected = activeTab === tab.id;
@@ -133,10 +151,10 @@ export function App() {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`flex-1 shrink-0 whitespace-nowrap border-b-2 px-2 py-3 text-[11px] font-bold uppercase tracking-normal transition sm:flex-none sm:px-5 sm:text-sm sm:tracking-wider ${
+                className={`flex-1 whitespace-nowrap rounded-xl px-1.5 py-2.5 text-[11px] font-bold transition sm:px-4 sm:text-sm ${
                   selected
-                    ? 'border-emerald-400 text-emerald-300'
-                    : 'border-transparent text-slate-400 hover:text-slate-100'
+                    ? 'kb-btn-primary'
+                    : 'text-muted hover:bg-cardSubtle hover:text-fg'
                 }`}
               >
                 {tab.label}
@@ -146,7 +164,7 @@ export function App() {
         </div>
       </nav>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 sm:py-6">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
         <div
           id={`panel-${activeTab}`}
           role="tabpanel"
@@ -195,7 +213,7 @@ export function App() {
         </div>
       </main>
 
-      <footer className="border-t border-emerald-950 bg-[#08120F] px-4 py-3 text-center text-xs text-slate-400">
+      <footer className="px-4 py-5 text-center text-xs font-medium text-muted">
         Krikbuzz Live · Real-time cricket updates with grounded AI commentary
       </footer>
 

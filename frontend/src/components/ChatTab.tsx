@@ -103,9 +103,9 @@ export function ChatTab({
   if (error) return <ErrorState message={error} onRetry={onRetry} />;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5">
       <div
-        className="max-h-[55vh] min-h-[260px] space-y-2.5 overflow-y-auto rounded-2xl border border-emerald-800/60 bg-[#0B1512] p-3.5"
+        className="kb-card max-h-[55vh] min-h-[260px] space-y-2.5 overflow-y-auto rounded-panel p-4"
         aria-label="Fan chat messages"
       >
         {messages.length === 0 ? (
@@ -119,20 +119,32 @@ export function ChatTab({
             return (
               <div
                 key={m.id}
-                className={`rounded-xl border px-3.5 py-2.5 text-sm ${
+                style={
                   isMe
-                    ? 'ml-6 border-emerald-500/40 bg-emerald-500/15'
-                    : 'mr-6 border-emerald-900/60 bg-[#101F1A]'
+                    ? {
+                        backgroundColor: 'var(--row-highlight)',
+                        borderColor: 'var(--row-highlight-border)',
+                      }
+                    : undefined
+                }
+                className={`rounded-2xl border px-3.5 py-2.5 text-sm ${
+                  isMe ? 'ml-6' : 'mr-6 border-line bg-cardSubtle'
                 }`}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className={`text-xs font-bold ${isMe ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  <span
+                    className={`text-xs font-bold ${
+                      isMe
+                        ? 'text-[var(--accent-indigo)] dark:text-[#c5c1ff]'
+                        : 'text-[var(--accent-magenta)] dark:text-[#f0a3f4]'
+                    }`}
+                  >
                     {m.userName}
                     {isMe ? ' (You)' : ''}
                   </span>
-                  <span className="text-[11px] tabular-nums text-slate-400">{formatTime(m.ts)}</span>
+                  <span className="text-[11px] tabular-nums text-muted">{formatTime(m.ts)}</span>
                 </div>
-                <p className="mt-1 break-words text-slate-100">{m.text}</p>
+                <p className="mt-1 break-words text-fg">{m.text}</p>
               </div>
             );
           })
@@ -141,14 +153,14 @@ export function ChatTab({
       </div>
 
       {!user ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-700/50 bg-[#0E1A16] p-3.5 text-sm">
-          <span className="text-slate-200">Sign in to post in live fan chat.</span>
+        <div className="kb-card flex flex-wrap items-center justify-between gap-3 rounded-card p-4 text-sm">
+          <span className="font-medium text-fg">Sign in to post in live fan chat.</span>
           <button
             type="button"
             onClick={() => onOpenAuth('login')}
-            className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-[#052e16] hover:bg-emerald-400"
+            className="kb-btn-primary rounded-xl px-4 py-2 text-xs font-bold"
           >
-            Sign in
+            Sign In
           </button>
         </div>
       ) : (
@@ -164,19 +176,19 @@ export function ChatTab({
               onChange={(e) => setText(e.target.value)}
               maxLength={MAX_LEN}
               placeholder="React to the latest ball..."
-              className="min-w-0 flex-1 rounded-xl border border-emerald-800/80 bg-[#0B1512] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 focus:border-emerald-400"
+              className="kb-input min-w-0 flex-1 rounded-xl px-4 py-2.5 text-sm shadow-soft"
             />
             <button
               type="submit"
               disabled={sending || cooldownSec > 0}
-              className="shrink-0 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-[#052e16] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="kb-btn-primary shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
             >
               {cooldownSec > 0 ? `${cooldownSec}s` : sending ? 'Sending...' : 'Send'}
             </button>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-slate-400">5 msgs / 10s · AI moderated</span>
-            <span className={`tabular-nums ${text.length >= 280 ? 'text-amber-300' : 'text-slate-400'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-muted">
+            <span>5 msgs / 10s · AI moderated</span>
+            <span className={`tabular-nums ${text.length >= 280 ? 'text-[var(--accent-amber)] dark:text-[#fcd34d]' : ''}`}>
               {text.length}/{MAX_LEN}
             </span>
           </div>
@@ -186,10 +198,10 @@ export function ChatTab({
       {notice && (
         <div
           role="alert"
-          className={`rounded-xl border px-3.5 py-2.5 text-sm ${
+          className={`rounded-card border px-4 py-3 text-sm font-medium ${
             notice.kind === 'warn'
-              ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
-              : 'border-red-500/40 bg-red-950/40 text-red-200'
+              ? 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] text-[var(--accent-amber-text)]'
+              : 'border-[var(--accent-red)]/40 bg-[var(--accent-red-soft)] text-[var(--accent-red-text)]'
           }`}
         >
           {notice.message}

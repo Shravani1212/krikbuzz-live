@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { ThemeToggle } from './ThemeToggle';
 
 interface AuthModalProps {
   mode: 'login' | 'signup';
@@ -72,36 +73,76 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f0c24]/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-dialog-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-emerald-800/70 bg-[#0B1512] p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="auth-dialog-title" className="text-xl font-bold text-slate-50">
-              {mode === 'login' ? 'Sign in to Krikbuzz Live' : 'Create your fan account'}
-            </h2>
-            <p className="mt-1 text-sm text-slate-300">
-              Predict overs, climb the leaderboard, and join live match chat.
-            </p>
+      <div className="kb-card w-full max-w-md rounded-panel p-6 sm:p-7">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex rounded-xl border border-line bg-cardSubtle p-1" role="group" aria-label="Auth mode">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                onModeChange('login');
+              }}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                mode === 'login' ? 'kb-btn-primary' : 'text-muted hover:text-fg'
+              }`}
+            >
+              Log in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                onModeChange('signup');
+              }}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                mode === 'signup' ? 'kb-btn-primary' : 'text-muted hover:text-fg'
+              }`}
+            >
+              Sign up
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-emerald-900/50 hover:text-white"
-          >
-            ✕
-          </button>
+
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close dialog"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-cardSubtle text-sm font-bold text-muted hover:text-fg"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
+        <div className="mt-6 text-center">
+          <div
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full text-white shadow-soft"
+            style={{ background: 'linear-gradient(135deg, var(--btn-from), var(--btn-to))' }}
+            aria-hidden="true"
+          >
+            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="2 12 6 12 9 4 14 20 17 12 22 12" />
+            </svg>
+          </div>
+          <h2 id="auth-dialog-title" className="mt-3 text-xl font-extrabold text-fg">
+            {mode === 'login' ? 'Welcome Back' : 'Join Krikbuzz Live'}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Predict overs, climb the leaderboard, and join live match chat.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
           {mode === 'signup' && (
             <div>
-              <label htmlFor="auth-name" className="block text-sm font-medium text-slate-200">
-                Display name
+              <label htmlFor="auth-name" className="block text-xs font-bold uppercase tracking-wider text-muted">
+                Display Name
               </label>
               <input
                 id="auth-name"
@@ -111,15 +152,15 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
                 onChange={(e) => setName(e.target.value)}
                 maxLength={120}
                 required
-                className="mt-1.5 w-full rounded-lg border border-emerald-800/80 bg-[#070D0B] px-3 py-2.5 text-sm text-slate-100 placeholder-slate-400 focus:border-emerald-400"
+                className="kb-input mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
                 placeholder="Virat Fan"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block text-sm font-medium text-slate-200">
-              Email address
+            <label htmlFor="auth-email" className="block text-xs font-bold uppercase tracking-wider text-muted">
+              Email Address
             </label>
             <input
               id="auth-email"
@@ -128,13 +169,13 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="mt-1.5 w-full rounded-lg border border-emerald-800/80 bg-[#070D0B] px-3 py-2.5 text-sm text-slate-100 placeholder-slate-400 focus:border-emerald-400"
+              className="kb-input mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
               placeholder="fan@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block text-sm font-medium text-slate-200">
+            <label htmlFor="auth-password" className="block text-xs font-bold uppercase tracking-wider text-muted">
               Password
             </label>
             <input
@@ -145,13 +186,16 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
               onChange={(e) => setPassword(e.target.value)}
               minLength={6}
               required
-              className="mt-1.5 w-full rounded-lg border border-emerald-800/80 bg-[#070D0B] px-3 py-2.5 text-sm text-slate-100 placeholder-slate-400 focus:border-emerald-400"
+              className="kb-input mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
               placeholder="At least 6 characters"
             />
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">
+            <div
+              role="alert"
+              className="rounded-xl border border-[var(--accent-red)]/35 bg-[var(--accent-red-soft)] px-3.5 py-2.5 text-sm font-medium text-[var(--accent-red-text)]"
+            >
               {error}
             </div>
           )}
@@ -159,31 +203,17 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-bold text-[#052e16] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="kb-btn-primary w-full rounded-xl px-4 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting
               ? mode === 'login'
                 ? 'Signing in...'
                 : 'Creating account...'
               : mode === 'login'
-                ? 'Sign in'
-                : 'Sign up'}
+                ? 'Sign In →'
+                : 'Create Account →'}
           </button>
         </form>
-
-        <p className="mt-5 text-center text-sm text-slate-300">
-          {mode === 'login' ? "New to Krikbuzz Live? " : 'Already have an account? '}
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              onModeChange(mode === 'login' ? 'signup' : 'login');
-            }}
-            className="font-semibold text-amber-400 underline-offset-2 hover:underline"
-          >
-            {mode === 'login' ? 'Create account' : 'Sign in'}
-          </button>
-        </p>
       </div>
     </div>
   );
