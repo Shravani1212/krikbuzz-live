@@ -3,6 +3,8 @@ package com.krikbuzz.live.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.live.config.AppProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -16,6 +18,7 @@ import java.util.Map;
 @Component
 public class GeminiClient {
 
+    private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
 
     private final HttpClient httpClient;
@@ -83,7 +86,23 @@ public class GeminiClient {
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new RuntimeException("Gemini HTTP " + response.statusCode());
+            String apiStatus = "UNKNOWN";
+            String reason = response.body() == null ? "" : response.body().replaceAll("[\\r\\n]+", " ").trim();
+            try {
+                JsonNode errNode = objectMapper.readTree(response.body()).path("error");
+                if (!errNode.isMissingNode()) {
+                    apiStatus = errNode.path("status").asText(apiStatus);
+                    reason = errNode.path("message").asText(reason);
+                }
+            } catch (Exception ignored) {
+                // Keep raw body snippet when error body is not JSON
+            }
+            if (reason.length() > 240) {
+                reason = reason.substring(0, 240) + "...";
+            }
+            log.warn("Gemini API error status={} apiStatus={} model={} reason={}",
+                    response.statusCode(), apiStatus, model, reason);
+            throw new RuntimeException("Gemini HTTP " + response.statusCode() + " (" + apiStatus + "): " + reason);
         }
         JsonNode root = objectMapper.readTree(response.body());
         JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
