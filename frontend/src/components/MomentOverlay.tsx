@@ -9,7 +9,7 @@ export interface MomentEvent {
   subtitle: string;
 }
 
-const DURATION_MS = 1350;
+const DURATION_MS = 1200;
 
 function generateParticles(count: number, seed: number) {
   const capped = Math.min(40, count);
@@ -118,11 +118,11 @@ export function MomentOverlay({ event }: { event: MomentEvent | null }) {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 top-24 z-50 flex items-center justify-center px-4 sm:top-28"
+      className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-4 sm:bottom-6"
       role="status"
       aria-live="polite"
     >
-      <div className="relative flex items-center justify-center">
+      <div className="relative flex max-w-full items-center justify-center">
         {/* Burst particles (strictly <= 40, transform + opacity only) */}
         {!reducedMotion &&
           particles.map((p) => {
@@ -146,16 +146,16 @@ export function MomentOverlay({ event }: { event: MomentEvent | null }) {
         <div
           key={active.seq}
           style={{ background: bannerBg }}
-          className={`relative flex items-center gap-3 rounded-2xl border border-white/40 px-6 py-3 text-white shadow-2xl ${
+          className={`relative flex items-center gap-3 rounded-2xl border border-white/40 px-5 py-2.5 text-white shadow-2xl sm:px-6 sm:py-3 ${
             reducedMotion ? '' : 'kb-moment-banner'
           }`}
         >
-          {isWicket && <Stumps size={40} scattered={!reducedMotion} className="shrink-0" />}
-          <div className="text-center">
-            <p className="text-2xl font-black tracking-wider sm:text-3xl">
+          {isWicket && <Stumps size={34} scattered={!reducedMotion} className="shrink-0" />}
+          <div className="min-w-0 text-center">
+            <p className="text-xl font-black leading-tight tracking-wider sm:text-2xl">
               {active.kind}!
             </p>
-            <p className="text-xs font-semibold text-white/95">{active.subtitle}</p>
+            <p className="truncate text-xs font-semibold text-white/95">{active.subtitle}</p>
           </div>
         </div>
       </div>

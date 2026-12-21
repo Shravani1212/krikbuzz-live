@@ -228,15 +228,15 @@ export function PitchGraphic({
   };
 
   return (
-    <div className="kb-card overflow-hidden rounded-card p-3 sm:p-4" aria-hidden="true">
-      <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
-        <span>Broadcast Pitch View</span>
-        <span className="text-[10px] font-semibold normal-case tracking-normal opacity-85">
-          Decorative live delivery
+    <div className="kb-card w-full overflow-hidden rounded-card p-3.5" aria-hidden="true">
+      <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+        <span className="truncate">Pitch View</span>
+        <span className="shrink-0 text-[10px] font-semibold normal-case tracking-normal opacity-85">
+          Decorative
         </span>
       </div>
 
-      <div className="relative mx-auto aspect-[2.7/1] w-full max-w-xl overflow-hidden rounded-2xl border border-line">
+      <div className="relative h-[140px] w-full overflow-hidden rounded-2xl border border-line lg:h-[150px] lg:max-h-[180px]">
         <svg viewBox="0 0 540 200" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
           <defs>
             <radialGradient id="kb-ground-grad" cx="50%" cy="50%" r="60%">

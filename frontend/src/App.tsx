@@ -1,14 +1,17 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { AskChatbotWidget } from './components/AskChatbotWidget';
 import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
+import { PitchGraphic } from './components/CricketAssets';
 import { LeaderboardTab } from './components/LeaderboardTab';
-import { LiveFeed } from './components/LiveFeed';
+import { getBallChipMeta, LiveFeed } from './components/LiveFeed';
+import { MatchCharts } from './components/MatchCharts';
 import { MomentOverlay, type MomentEvent } from './components/MomentOverlay';
 import { PredictTab } from './components/PredictTab';
 import { ScoreboardHeader } from './components/ScoreboardHeader';
 import { ConnectionPill } from './components/StatusStates';
 import { ThemeToggle } from './components/ThemeToggle';
+import { ThisOverBar } from './components/ThisOverBar';
 import { DEFAULT_MATCH_ID } from './config';
 import { useAuth } from './context/AuthContext';
 import { useMatchSocket } from './hooks/useMatchSocket';
@@ -25,6 +28,16 @@ export function App() {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<MatchTab>('live');
   const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(null);
+  const [showMobilePitch, setShowMobilePitch] = useState(false);
+  const [hidden, setHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+
+  useEffect(() => {
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   const {
     match,
@@ -49,7 +62,12 @@ export function App() {
     [balls, currentInnings]
   );
 
-  // Drive moment overlay strictly from NEW live balls (latestLiveSeq is never set for replay).
+  const latestChipColor = useMemo(() => {
+    if (balls.length === 0) return 'var(--accent-red)';
+    return getBallChipMeta(balls[balls.length - 1]).accentColor;
+  }, [balls]);
+
+  // Drive moment toast strictly from NEW live balls (latestLiveSeq is never set for replay).
   const momentEvent = useMemo<MomentEvent | null>(() => {
     if (latestLiveSeq === null) return null;
     const ball = balls.find((b) => b.seq === latestLiveSeq);
@@ -93,10 +111,9 @@ export function App() {
   };
 
   return (
-    <div className="kb-theme-transition flex min-h-screen flex-col text-fg">
-      <MomentOverlay event={momentEvent} />
-
-      <header className="mx-auto w-full max-w-4xl px-3 pt-4 pb-2 sm:px-4">
+    <div className="kb-theme-transition flex min-h-screen w-full flex-col text-fg">
+      {/* Top full-width brand bar */}
+      <header className="w-full px-4 pb-1 pt-3 md:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="kb-brand-gradient truncate text-lg font-extrabold tracking-tight sm:text-2xl">
@@ -130,7 +147,7 @@ export function App() {
             <ThemeToggle />
             {user ? (
               <>
-                <span className="hidden max-w-[120px] truncate text-xs font-semibold text-muted sm:inline">
+                <span className="hidden max-w-[140px] truncate text-xs font-semibold text-muted sm:inline">
                   {user.name}
                 </span>
                 <button
@@ -163,6 +180,7 @@ export function App() {
         </div>
       </header>
 
+      {/* Full-width sticky scoreboard (compact single row on mobile) */}
       <ScoreboardHeader
         match={match}
         inningsBalls={inningsBalls}
@@ -171,93 +189,144 @@ export function App() {
         onRetry={retry}
       />
 
-      <nav aria-label="Match sections" className="mx-auto mt-3 w-full max-w-4xl px-3 sm:px-4">
-        <div
-          role="tablist"
-          aria-label="Match views"
-          className="kb-card flex items-center gap-1 rounded-2xl p-1"
-        >
-          {TABS.map((tab, idx) => {
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`tab-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={`panel-${tab.id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`flex-1 whitespace-nowrap rounded-xl px-1.5 py-2.5 text-[11px] font-bold transition sm:px-4 sm:text-sm ${
-                  selected
-                    ? 'kb-btn-primary'
-                    : 'text-muted hover:bg-cardSubtle hover:text-fg'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Full-width responsive two-column grid on desktop (65% / 35%), single column on mobile */}
+      <main className="w-full flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-5">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+          {/* LEFT / MAIN COLUMN (~65% on desktop): This Over + Tabs + Active Panel */}
+          <div className="flex w-full min-w-0 flex-col gap-4">
+            <ThisOverBar inningsBalls={inningsBalls} />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
-        <div
-          key={activeTab}
-          id={`panel-${activeTab}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${activeTab}`}
-          className="kb-fade-up"
-        >
-          {activeTab === 'live' && (
-            <LiveFeed
-              gameBalls={balls}
-              currentInnings={currentInnings}
-              loading={loading}
-              error={error}
-              latestLiveSeq={latestLiveSeq}
-              latestCommentary={latestCommentary}
-              onRetry={retry}
-            />
-          )}
-          {activeTab === 'predict' && (
-            <PredictTab
-              match={match}
-              balls={balls}
-              lastScoredOver={lastScoredOver}
-              onOpenAuth={(m) => setAuthModal(m)}
-              onLeaderboardRefresh={refreshLeaderboard}
-            />
-          )}
-          {activeTab === 'leaderboard' && (
-            <LeaderboardTab
-              entries={leaderboard}
-              lastScoredOver={lastScoredOver}
-              loading={loading}
-              error={error}
-              onRetry={retry}
-            />
-          )}
-          {activeTab === 'chat' && (
-            <ChatTab
-              matchId={match?.id ?? DEFAULT_MATCH_ID}
-              messages={chatMessages}
-              loading={loading}
-              error={error}
-              onRetry={retry}
-              onMessagePosted={appendChatMessage}
-              onOpenAuth={(m) => setAuthModal(m)}
-            />
-          )}
+            <nav aria-label="Match sections" className="w-full min-w-0">
+              <div
+                role="tablist"
+                aria-label="Match views"
+                className="kb-card flex w-full items-center gap-1 rounded-2xl p-1"
+              >
+                {TABS.map((tab, idx) => {
+                  const selected = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      id={`tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      aria-controls={`panel-${tab.id}`}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => setActiveTab(tab.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      className={`flex-1 whitespace-nowrap rounded-xl px-1.5 py-2.5 text-[11px] font-bold transition sm:px-4 sm:text-sm ${
+                        selected
+                          ? 'kb-btn-primary'
+                          : 'text-muted hover:bg-cardSubtle hover:text-fg'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+
+            <div
+              key={activeTab}
+              id={`panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${activeTab}`}
+              className="kb-fade-up w-full min-w-0"
+            >
+              {activeTab === 'live' && (
+                <LiveFeed
+                  gameBalls={balls}
+                  loading={loading}
+                  error={error}
+                  latestLiveSeq={latestLiveSeq}
+                  latestCommentary={latestCommentary}
+                  onRetry={retry}
+                />
+              )}
+              {activeTab === 'predict' && (
+                <PredictTab
+                  match={match}
+                  balls={balls}
+                  lastScoredOver={lastScoredOver}
+                  onOpenAuth={(m) => setAuthModal(m)}
+                  onLeaderboardRefresh={refreshLeaderboard}
+                />
+              )}
+              {activeTab === 'leaderboard' && (
+                <LeaderboardTab
+                  entries={leaderboard}
+                  lastScoredOver={lastScoredOver}
+                  loading={loading}
+                  error={error}
+                  onRetry={retry}
+                />
+              )}
+              {activeTab === 'chat' && (
+                <ChatTab
+                  matchId={match?.id ?? DEFAULT_MATCH_ID}
+                  messages={chatMessages}
+                  loading={loading}
+                  error={error}
+                  onRetry={retry}
+                  onMessagePosted={appendChatMessage}
+                  onOpenAuth={(m) => setAuthModal(m)}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT / INSIGHTS COLUMN (~35% on desktop, sticky): Pitch View + Charts */}
+          <aside
+            aria-label="Match visuals and charts"
+            className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-[220px]"
+          >
+            {/* Mobile toggle for pitch graphic (< 768px collapsed by default) */}
+            <div className="md:hidden">
+              <button
+                type="button"
+                onClick={() => setShowMobilePitch((v) => !v)}
+                aria-expanded={showMobilePitch}
+                className="kb-card flex w-full items-center justify-between rounded-card px-4 py-3 text-xs font-bold uppercase tracking-wider text-fg"
+              >
+                <span>{showMobilePitch ? 'Hide pitch' : 'Show pitch'}</span>
+                <span aria-hidden="true" className="text-muted">
+                  {showMobilePitch ? '▲' : '▼'}
+                </span>
+              </button>
+              {showMobilePitch && (
+                <div className="kb-fade-up mt-3">
+                  <PitchGraphic
+                    animationKey={latestLiveSeq}
+                    paused={hidden}
+                    outcomeColor={latestChipColor}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Always visible compact pitch view on tablet & desktop */}
+            <div className="hidden md:block">
+              <PitchGraphic
+                animationKey={latestLiveSeq}
+                paused={hidden}
+                outcomeColor={latestChipColor}
+              />
+            </div>
+
+            <MatchCharts gameBalls={balls} currentInnings={currentInnings} />
+          </aside>
         </div>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 px-4 pb-20 pt-4 text-xs font-medium text-muted sm:pb-6">
+      <footer className="flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-20 pt-4 text-xs font-medium text-muted md:px-6 lg:px-8 sm:pb-6">
         <span>Krikbuzz Live</span>
         <ConnectionPill status={status} />
       </footer>
+
+      {/* Moment toast pinned to bottom, pointer-events: none, never covers the scoreboard */}
+      <MomentOverlay event={momentEvent} />
 
       <AskChatbotWidget matchId={match?.id ?? DEFAULT_MATCH_ID} />
 

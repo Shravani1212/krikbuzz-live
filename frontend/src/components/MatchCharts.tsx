@@ -65,9 +65,9 @@ export function MatchCharts({
     .join(' ');
 
   return (
-    <section aria-label="Match charts" className="grid gap-4 md:grid-cols-2">
+    <section aria-label="Match charts" className="grid w-full min-w-0 grid-cols-1 gap-4">
       {/* Runs per over bar chart */}
-      <div className="kb-card overflow-hidden rounded-card p-4">
+      <div className="kb-card w-full min-w-0 overflow-hidden rounded-card p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-fg">
             Runs per Over (Inn {currentInnings})
@@ -78,10 +78,10 @@ export function MatchCharts({
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-x-auto">
           <svg
             viewBox={`0 0 ${barChartW} ${barChartH}`}
-            className="h-[150px] w-full min-w-[260px]"
+            className="h-[145px] w-full"
             role="img"
             aria-label={`Runs per over bar chart for innings ${currentInnings}`}
           >
@@ -147,7 +147,7 @@ export function MatchCharts({
       </div>
 
       {/* Cumulative Worm chart */}
-      <div className="kb-card overflow-hidden rounded-card p-4">
+      <div className="kb-card w-full min-w-0 overflow-hidden rounded-card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-fg">
             Cumulative Worm

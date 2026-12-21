@@ -1,13 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { BallDto } from '../types';
-import { PitchGraphic } from './CricketAssets';
-import { MatchCharts } from './MatchCharts';
 import { EmptyState, ErrorState, LoadingSkeleton } from './StatusStates';
-import { ThisOverBar } from './ThisOverBar';
 
 interface LiveFeedProps {
   gameBalls: BallDto[];
-  currentInnings: number;
   loading: boolean;
   error: string | null;
   latestLiveSeq: number | null;
@@ -15,7 +11,7 @@ interface LiveFeedProps {
   onRetry: () => void;
 }
 
-function getChipMeta(ball: BallDto): {
+export function getBallChipMeta(ball: BallDto): {
   label: string;
   style: CSSProperties;
   accentColor: string;
@@ -91,7 +87,6 @@ function getChipMeta(ball: BallDto): {
 
 export function LiveFeed({
   gameBalls,
-  currentInnings,
   loading,
   error,
   latestLiveSeq,
@@ -119,10 +114,6 @@ export function LiveFeed({
     );
   }
 
-  const inningsBalls = gameBalls.filter((b) => b.innings === currentInnings);
-  const latestBall = gameBalls[gameBalls.length - 1];
-  const latestChipColor = getChipMeta(latestBall).accentColor;
-
   const ordered = [...gameBalls].reverse();
   const overTotals = new Map<string, { runs: number; wickets: number }>();
   for (const b of gameBalls) {
@@ -135,28 +126,14 @@ export function LiveFeed({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-3">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {latestCommentary}
       </div>
 
-      {/* This Over 6-slot tracker (legal balls only, extras beside) */}
-      <ThisOverBar inningsBalls={inningsBalls} />
-
-      {/* Decorative broadcast pitch animation (only plays on NEW live balls) */}
-      <PitchGraphic
-        animationKey={latestLiveSeq}
-        paused={hidden}
-        outcomeColor={latestChipColor}
-      />
-
-      {/* Charts built from real stored balls */}
-      <MatchCharts gameBalls={gameBalls} currentInnings={currentInnings} />
-
-      {/* Ball-by-ball feed */}
-      <ol className="space-y-3" aria-label="Ball-by-ball commentary feed">
+      <ol className="w-full space-y-3" aria-label="Ball-by-ball commentary feed">
         {ordered.map((ball, idx) => {
-          const chip = getChipMeta(ball);
+          const chip = getBallChipMeta(ball);
           const isNew = latestLiveSeq === ball.seq;
           const isFour = ball.runsBatter === 4 && !ball.wicket;
           const isSix = ball.runsBatter === 6 && !ball.wicket;
@@ -177,7 +154,7 @@ export function LiveFeed({
               : '';
 
           return (
-            <li key={ball.seq} className="space-y-2.5">
+            <li key={ball.seq} className="w-full space-y-2.5">
               {showOverDivider && (
                 <div className="flex items-center gap-3 py-1">
                   <span
@@ -206,14 +183,14 @@ export function LiveFeed({
 
               <article
                 style={{ borderLeftColor: chip.accentColor }}
-                className={`kb-card flex items-start gap-3.5 rounded-card border-l-4 p-4 ${
+                className={`kb-card flex w-full min-w-0 items-start gap-3.5 rounded-card border-l-4 p-3.5 sm:p-4 ${
                   ball.wicket ? 'bg-[var(--accent-red-soft)]/35' : ''
                 } ${cardAnimation}`}
               >
                 <div className="flex shrink-0 flex-col items-center gap-1">
                   <span
                     style={chip.style}
-                    className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${chip.extraClass} ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums sm:h-10 sm:w-10 ${chip.extraClass} ${
                       isNew && !hidden ? 'kb-chip-pop' : ''
                     }`}
                     aria-label={chip.ariaLabel}
@@ -227,10 +204,10 @@ export function LiveFeed({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm font-bold text-fg">
+                    <p className="min-w-0 break-words text-sm font-bold text-fg">
                       {ball.bowler} to {ball.batter}
                     </p>
-                    <span className="tabular-nums text-[11px] font-semibold text-muted">
+                    <span className="shrink-0 tabular-nums text-[11px] font-semibold text-muted">
                       #{ball.seq}
                     </span>
                   </div>
