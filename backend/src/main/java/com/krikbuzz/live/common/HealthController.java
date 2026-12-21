@@ -12,4 +12,9 @@ public class HealthController {
     public Map<String, String> health() {
         return Map.of("status", "ok");
     }
+
+    @GetMapping("/api/time")
+    public Map<String, Long> time() {
+        return Map.of("serverTs", System.currentTimeMillis());
+    }
 }

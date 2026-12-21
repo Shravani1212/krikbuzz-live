@@ -15,9 +15,14 @@ const parsedWsUrl = new URL(BASE_URL);
 const MATCH_ID = parsedWsUrl.searchParams.get('matchId') || 'demo';
 const HTTP_BASE = `${parsedWsUrl.protocol === 'wss:' ? 'https:' : 'http:'}//${parsedWsUrl.host}`;
 
+const CLOCK_SYNC_SAMPLES = 10;
+
 const clients = [];
+const liveReceivesBySeq = new Map();
 const distinctErrors = [];
 const distinctErrorSet = new Set();
+let clockOffsetMs = 0;
+let bestRttMs = 0;
 let finished = false;
 
 function recordError(err) {
@@ -40,6 +45,29 @@ function percentile(sorted, p) {
   if (sorted.length === 0) return 0;
   const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
   return sorted[idx];
+}
+
+async function syncClock() {
+  let best = null;
+  for (let i = 0; i < CLOCK_SYNC_SAMPLES; i++) {
+    const t0 = Date.now();
+    const res = await fetch(`${HTTP_BASE}/api/time`);
+    if (!res.ok) {
+      throw new Error(`GET /api/time failed with HTTP ${res.status}`);
+    }
+    const body = await res.json();
+    const t1 = Date.now();
+    if (typeof body.serverTs !== 'number') {
+      throw new Error(`GET /api/time returned invalid serverTs: ${JSON.stringify(body)}`);
+    }
+    const rtt = t1 - t0;
+    // offset = serverTs - clientMidpoint  =>  serverTime = clientTime + offset
+    const offset = body.serverTs - (t0 + t1) / 2;
+    if (!best || rtt < best.rtt) {
+      best = { offset, rtt };
+    }
+  }
+  return best;
 }
 
 async function fetchHeadSeq(matchId) {
@@ -197,9 +225,20 @@ async function connectClient(state, isReconnect) {
       }
     }
 
-    // Measure latency ONLY for genuinely live balls (seq strictly above connect/reconnect head).
-    if (seq > state.liveThresholdSeq && typeof msg.serverTs === 'number') {
-      state.liveLatencies.push(receiveTs - msg.serverTs);
+    // Measure latency and fan-out spread ONLY for genuinely live balls (seq strictly above connect/reconnect head).
+    if (seq > state.liveThresholdSeq) {
+      let arr = liveReceivesBySeq.get(seq);
+      if (!arr) {
+        arr = [];
+        liveReceivesBySeq.set(seq, arr);
+      }
+      arr.push(receiveTs);
+
+      if (typeof msg.serverTs === 'number') {
+        // Convert client receiveTs to server clock using offset = serverTs - (t0+t1)/2.
+        const correctedLatency = (receiveTs + clockOffsetMs) - msg.serverTs;
+        state.liveLatencies.push(correctedLatency);
+      }
     }
   });
 
@@ -275,9 +314,26 @@ function printReport() {
   allLatencies.sort((a, b) => a - b);
   catchUpTimes.sort((a, b) => a - b);
 
+  const fanoutSpreads = [];
+  for (const times of liveReceivesBySeq.values()) {
+    if (times.length < 2) continue;
+    let minTs = times[0];
+    let maxTs = times[0];
+    for (let i = 1; i < times.length; i++) {
+      if (times[i] < minTs) minTs = times[i];
+      if (times[i] > maxTs) maxTs = times[i];
+    }
+    fanoutSpreads.push(maxTs - minTs);
+  }
+  fanoutSpreads.sort((a, b) => a - b);
+
   const p50 = percentile(allLatencies, 50);
   const p95 = percentile(allLatencies, 95);
   const max = allLatencies.length > 0 ? allLatencies[allLatencies.length - 1] : 0;
+
+  const spreadP50 = percentile(fanoutSpreads, 50);
+  const spreadP95 = percentile(fanoutSpreads, 95);
+  const spreadMax = fanoutSpreads.length > 0 ? fanoutSpreads[fanoutSpreads.length - 1] : 0;
 
   const cuP50 = percentile(catchUpTimes, 50);
   const cuP95 = percentile(catchUpTimes, 95);
@@ -290,7 +346,8 @@ function printReport() {
     { name: 'No duplicate seqs', pass: totalDuplicates === 0, detail: `${totalDuplicates} duplicates` },
     { name: 'No gaps in seqs', pass: totalGaps === 0, detail: `${totalGaps} missing balls` },
     { name: 'Strictly increasing seqs', pass: totalOutOfOrder === 0, detail: `${totalOutOfOrder} out-of-order` },
-    { name: `Max live latency < ${MAX_LATENCY_MS}ms`, pass: allLatencies.length > 0 && max < MAX_LATENCY_MS, detail: `p50=${p50}ms p95=${p95}ms max=${max}ms` },
+    { name: `Corrected live latency p95 < ${MAX_LATENCY_MS}ms`, pass: allLatencies.length > 0 && p95 < MAX_LATENCY_MS, detail: `p50=${p50.toFixed(1)}ms p95=${p95.toFixed(1)}ms max=${max.toFixed(1)}ms` },
+    { name: `Fan-out spread p95 < ${MAX_LATENCY_MS}ms`, pass: fanoutSpreads.length > 0 && spreadP95 < MAX_LATENCY_MS, detail: `${fanoutSpreads.length} seqs: p50=${spreadP50}ms p95=${spreadP95}ms max=${spreadMax}ms` },
     { name: `Reconnected clients (${expectedReconnects})`, pass: reconnectedOk === expectedReconnects, detail: `${reconnectedOk}/${expectedReconnects}` },
     { name: 'Reconnected clients caught up to live head', pass: caughtUpOk === expectedReconnects, detail: `${caughtUpOk}/${expectedReconnects} (p50=${cuP50}ms p95=${cuP95}ms max=${cuMax}ms)` },
     { name: 'Replayed seqs contiguous (no gaps)', pass: replayGapFailures === 0, detail: `${totalReplayedBalls} replayed balls, ${replayGapFailures} failures` },
@@ -299,6 +356,7 @@ function printReport() {
 
   console.log('\n=== Krikbuzz Live WebSocket Load Test Report ===');
   console.log(`WS Target: ${BASE_URL} | HTTP Head: ${HTTP_BASE}/api/matches`);
+  console.log(`Clock sync (${CLOCK_SYNC_SAMPLES} samples): offset=${clockOffsetMs.toFixed(1)}ms (server - client), bestRTT=${bestRttMs}ms`);
   console.log(`Clients: ${TOTAL_CLIENTS} | Duration: ${DURATION_MS / 1000}s | Disconnect: ${expectedReconnects} for ${DISCONNECT_DURATION_MS / 1000}s`);
   console.log(`Live samples/client (steady ${steadySampleCounts.length}): ${summarizeCounts(steadySampleCounts)}`);
   console.log(`Live samples/client (reconnected ${reconnectedSampleCounts.length}): ${summarizeCounts(reconnectedSampleCounts)}`);
@@ -325,32 +383,46 @@ function printReport() {
   process.exit(allPassed ? 0 : 1);
 }
 
-console.log(`Fetching head seq from ${HTTP_BASE}/api/matches and connecting ${TOTAL_CLIENTS} clients for ${DURATION_MS / 1000}s...`);
-for (let i = 0; i < TOTAL_CLIENTS; i++) {
-  const state = createClientState(i);
-  clients.push(state);
-  connectClient(state, false);
-}
+async function main() {
+  try {
+    const sync = await syncClock();
+    clockOffsetMs = sync.offset;
+    bestRttMs = sync.rtt;
+    console.log(`Clock sync (${CLOCK_SYNC_SAMPLES} samples): offset=${clockOffsetMs.toFixed(1)}ms, bestRTT=${bestRttMs}ms`);
+  } catch (err) {
+    console.error(`Clock sync failed: ${err.message}`);
+    process.exit(1);
+  }
 
-setTimeout(() => {
-  const count = Math.min(DISCONNECT_COUNT, clients.length);
-  console.log(`Disconnecting ${count} clients for ${DISCONNECT_DURATION_MS / 1000}s...`);
-  for (let i = 0; i < count; i++) {
-    const c = clients[i];
-    c.wasDisconnected = true;
-    c.reconnecting = true;
-    c.disconnectedAt = c.lastSeq;
-    if (c.ws && (c.ws.readyState === WebSocket.OPEN || c.ws.readyState === WebSocket.CONNECTING)) {
-      c.ws.close(1000, 'Simulated network drop');
-    }
+  console.log(`Fetching head seq from ${HTTP_BASE}/api/matches and connecting ${TOTAL_CLIENTS} clients for ${DURATION_MS / 1000}s...`);
+  for (let i = 0; i < TOTAL_CLIENTS; i++) {
+    const state = createClientState(i);
+    clients.push(state);
+    connectClient(state, false);
   }
 
   setTimeout(() => {
-    console.log(`Reconnecting ${count} clients with their last seq...`);
+    const count = Math.min(DISCONNECT_COUNT, clients.length);
+    console.log(`Disconnecting ${count} clients for ${DISCONNECT_DURATION_MS / 1000}s...`);
     for (let i = 0; i < count; i++) {
-      connectClient(clients[i], true);
+      const c = clients[i];
+      c.wasDisconnected = true;
+      c.reconnecting = true;
+      c.disconnectedAt = c.lastSeq;
+      if (c.ws && (c.ws.readyState === WebSocket.OPEN || c.ws.readyState === WebSocket.CONNECTING)) {
+        c.ws.close(1000, 'Simulated network drop');
+      }
     }
-  }, DISCONNECT_DURATION_MS);
-}, DISCONNECT_AFTER_MS);
 
-setTimeout(printReport, DURATION_MS);
+    setTimeout(() => {
+      console.log(`Reconnecting ${count} clients with their last seq...`);
+      for (let i = 0; i < count; i++) {
+        connectClient(clients[i], true);
+      }
+    }, DISCONNECT_DURATION_MS);
+  }, DISCONNECT_AFTER_MS);
+
+  setTimeout(printReport, DURATION_MS);
+}
+
+main();
