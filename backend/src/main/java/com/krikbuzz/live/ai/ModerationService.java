@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
@@ -79,11 +80,18 @@ public class ModerationService {
     );
 
     private final GeminiClient geminiClient;
+    private final GeminiRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
 
-    public ModerationService(GeminiClient geminiClient, ObjectMapper objectMapper) {
+    @Autowired
+    public ModerationService(GeminiClient geminiClient, GeminiRateLimiter rateLimiter, ObjectMapper objectMapper) {
         this.geminiClient = geminiClient;
+        this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
+    }
+
+    public ModerationService(GeminiClient geminiClient, ObjectMapper objectMapper) {
+        this(geminiClient, null, objectMapper);
     }
 
     public ModerationResult moderate(String rawText) {
@@ -93,9 +101,13 @@ public class ModerationService {
             return local;
         }
 
-        // (2) Gemini classification with 3s timeout; on failure/timeout rely on local check.
+        // (2) Gemini classification with 3s timeout; on failure/timeout/rate-limit rely on local check.
         if (!geminiClient.isConfigured()) {
             log.warn("GEMINI_API_KEY not configured; relying on local chat moderation only");
+            return ModerationResult.allow();
+        }
+        if (rateLimiter != null && !rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH)) {
+            log.warn("Gemini rate limit reached during moderation; falling back to local check");
             return ModerationResult.allow();
         }
         try {

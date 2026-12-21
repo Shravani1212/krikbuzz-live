@@ -15,3 +15,10 @@ Real-time cricket match centre with Spring Boot (Java 21), PostgreSQL/Flyway, na
   - **10 points** for the exact bucket, **3 points** for an adjacent bucket (`0-5` ↔ `6-10` or `6-10` ↔ `11+`), **0 points** otherwise.
   - Scoring is idempotent (`points IS NULL` only) and runs **after** the completing ball is broadcast over WebSocket.
 - **Game rollover:** Predictions and the leaderboard are scoped to the match's current `game_number`, while `seq` remains strictly increasing per match forever.
+
+## AI Commentary & Ask the Match
+
+- **`POST /api/matches/{id}/ask`** `{ "question": "..." }` is **public** (no auth required) so fans can query live stats right away. It returns `{"answer": "..."}`.
+  - Questions are routed to a 13-tool whitelist backed by stored balls for the current `game_number` and `innings` (with a keyword-router fallback if Gemini is unavailable or rate-limited).
+  - Final answers are validated so every number and name comes from the tool result; otherwise a deterministic template answer is returned.
+- **Commentary** runs asynchronously off a bounded queue (`app.commentary.*`) using a shared Gemini token bucket (`app.gemini.max-rpm`, default `10`) where Moderation and Ask keep priority headroom. Stale jobs older than `10s` and full-queue overflows fall back to deterministic templates.

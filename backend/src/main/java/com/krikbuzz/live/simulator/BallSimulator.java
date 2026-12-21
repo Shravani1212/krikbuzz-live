@@ -1,5 +1,6 @@
 package com.krikbuzz.live.simulator;
 
+import com.krikbuzz.live.ai.CommentaryService;
 import com.krikbuzz.live.common.ApiException;
 import com.krikbuzz.live.config.AppProperties;
 import com.krikbuzz.live.match.*;
@@ -51,6 +52,7 @@ public class BallSimulator {
     private final TransactionTemplate transactionTemplate;
     private final MatchHub matchHub;
     private final PredictionService predictionService;
+    private final CommentaryService commentaryService;
     private final Executor scoringExecutor;
     private final AppProperties props;
 
@@ -65,6 +67,7 @@ public class BallSimulator {
                          TransactionTemplate transactionTemplate,
                          MatchHub matchHub,
                          PredictionService predictionService,
+                         CommentaryService commentaryService,
                          @Qualifier("scoringExecutor") Executor scoringExecutor,
                          AppProperties props) {
         this.matchRepository = matchRepository;
@@ -73,6 +76,7 @@ public class BallSimulator {
         this.transactionTemplate = transactionTemplate;
         this.matchHub = matchHub;
         this.predictionService = predictionService;
+        this.commentaryService = commentaryService;
         this.scoringExecutor = scoringExecutor;
         this.props = props;
     }
@@ -88,7 +92,7 @@ public class BallSimulator {
                          PredictionService predictionService,
                          AppProperties props) {
         this(matchRepository, ballRepository, scoreboardService, transactionTemplate,
-                matchHub, predictionService, Runnable::run, props);
+                matchHub, predictionService, null, Runnable::run, props);
     }
 
     /**
@@ -158,7 +162,16 @@ public class BallSimulator {
             lock.unlock();
         }
 
-        // 2. Dispatch scoring OFF the match lock and OFF the broadcast path so it never delays the next ball.
+        // 2. Enqueue commentary strictly AFTER commit, broadcast, and lock release (never blocks the feed).
+        if (stampedDto != null && commentaryService != null) {
+            try {
+                commentaryService.enqueue(matchId, stampedDto);
+            } catch (Exception ex) {
+                log.warn("Commentary enqueue failed for seq={}: {}", stampedDto.seq(), ex.getMessage());
+            }
+        }
+
+        // 3. Dispatch scoring OFF the match lock and OFF the broadcast path so it never delays the next ball.
         if (result != null && result.overCompleted() && stampedDto != null) {
             final int gameNumber = stampedDto.gameNumber();
             final int innings = stampedDto.innings();

@@ -45,8 +45,22 @@ public class GeminiClient {
      * Returns the extracted text payload (expected to be JSON).
      */
     public String generateJson(String systemInstruction, String userPrompt, Duration timeout) throws Exception {
+        return generate(systemInstruction, userPrompt, timeout, 0.0, "application/json");
+    }
+
+    public String generateText(String systemInstruction, String userPrompt, Duration timeout) throws Exception {
+        return generate(systemInstruction, userPrompt, timeout, 0.3, null);
+    }
+
+    private String generate(String systemInstruction, String userPrompt, Duration timeout,
+                            double temperature, String responseMimeType) throws Exception {
         if (!isConfigured()) {
             throw new IllegalStateException("GEMINI_API_KEY is not configured");
+        }
+        java.util.Map<String, Object> genConfig = new java.util.HashMap<>();
+        genConfig.put("temperature", temperature);
+        if (responseMimeType != null) {
+            genConfig.put("responseMimeType", responseMimeType);
         }
         Map<String, Object> payload = Map.of(
                 "systemInstruction", Map.of(
@@ -56,10 +70,7 @@ public class GeminiClient {
                         "role", "user",
                         "parts", List.of(Map.of("text", userPrompt))
                 )),
-                "generationConfig", Map.of(
-                        "temperature", 0.0,
-                        "responseMimeType", "application/json"
-                )
+                "generationConfig", genConfig
         );
         String body = objectMapper.writeValueAsString(payload);
         URI uri = URI.create(BASE_URL + model + ":generateContent");

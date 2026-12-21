@@ -13,12 +13,22 @@ public record AppProperties(
         Cors cors,
         Gemini gemini,
         Simulator simulator,
-        WebSocket websocket
+        WebSocket websocket,
+        Commentary commentary
 ) {
+    @ConstructorBinding
     public AppProperties {
         if (websocket == null) {
             websocket = new WebSocket(5000, 65536, 500, 500, 25000L);
         }
+        if (commentary == null) {
+            commentary = new Commentary(4, 10000L, 64, 2);
+        }
+    }
+
+    public AppProperties(Database database, Security security, Cors cors,
+                         Gemini gemini, Simulator simulator, WebSocket websocket) {
+        this(database, security, cors, gemini, simulator, websocket, new Commentary(4, 10000L, 64, 2));
     }
     public record Database(
             String url,
@@ -69,8 +79,32 @@ public record AppProperties(
 
     public record Gemini(
             String apiKey,
-            String model
-    ) {}
+            String model,
+            int maxRpm
+    ) {
+        @ConstructorBinding
+        public Gemini {
+            if (maxRpm <= 0) maxRpm = 10;
+        }
+
+        public Gemini(String apiKey, String model) {
+            this(apiKey, model, 10);
+        }
+    }
+
+    public record Commentary(
+            int aiEveryN,
+            long maxAgeMs,
+            int queueCapacity,
+            int reservedPriorityTokens
+    ) {
+        public Commentary {
+            if (aiEveryN < 0) aiEveryN = 4;
+            if (maxAgeMs <= 0) maxAgeMs = 10000L;
+            if (queueCapacity <= 0) queueCapacity = 64;
+            if (reservedPriorityTokens < 0) reservedPriorityTokens = 2;
+        }
+    }
 
     public record Simulator(
             boolean enabled,

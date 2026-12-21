@@ -42,6 +42,13 @@ app:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-2.0-flash}
+    max-rpm: ${GEMINI_MAX_RPM:10}
+
+  commentary:
+    ai-every-n: ${COMMENTARY_AI_EVERY_N:4}
+    max-age-ms: ${COMMENTARY_MAX_AGE_MS:10000}
+    queue-capacity: ${COMMENTARY_QUEUE_CAPACITY:64}
+    reserved-priority-tokens: ${COMMENTARY_RESERVED_PRIORITY_TOKENS:2}
 
   simulator:
     enabled: ${SIMULATOR_ENABLED:true}

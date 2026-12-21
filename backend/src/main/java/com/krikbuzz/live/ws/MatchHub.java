@@ -196,6 +196,17 @@ public class MatchHub {
                 .record(seq, json);
     }
 
+    /**
+     * Attaches generated commentary to the cached ball JSON so subsequent WebSocket replays include it.
+     */
+    public void attachCommentary(String matchId, int seq, String commentary) {
+        ReplayCache cache = replayCaches.get(matchId);
+        if (cache == null || commentary == null) {
+            return;
+        }
+        cache.updateCommentary(seq, commentary, objectMapper);
+    }
+
     List<CachedBall> loadReplayBalls(String matchId, int since) {
         ReplayCache cache = replayCaches.get(matchId);
         if (cache != null) {
@@ -287,6 +298,28 @@ public class MatchHub {
                 }
             }
             return Optional.of(slice);
+        }
+
+        synchronized void updateCommentary(int seq, String commentary, ObjectMapper objectMapper) {
+            if (balls.isEmpty()) {
+                return;
+            }
+            int size = balls.size();
+            for (int i = 0; i < size; i++) {
+                CachedBall current = balls.pollFirst();
+                if (current != null && current.seq() == seq) {
+                    try {
+                        JsonNode node = objectMapper.readTree(current.json());
+                        if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode obj) {
+                            obj.put("commentary", commentary);
+                            current = new CachedBall(seq, objectMapper.writeValueAsString(obj));
+                        }
+                    } catch (Exception ignored) {
+                        // Keep original cached JSON if update fails
+                    }
+                }
+                balls.addLast(current);
+            }
         }
     }
 

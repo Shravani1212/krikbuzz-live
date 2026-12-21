@@ -40,4 +40,28 @@ public class AsyncConfig {
                 new ThreadPoolExecutor.AbortPolicy()
         );
     }
+
+    /**
+     * Bounded off-path executor for async AI/template commentary generation.
+     * Drops to template fallback immediately on queue saturation.
+     */
+    @Bean(name = "commentaryExecutor", destroyMethod = "shutdown")
+    public ExecutorService commentaryExecutor(AppProperties props) {
+        int capacity = props.commentary() != null ? props.commentary().queueCapacity() : 64;
+        AtomicInteger counter = new AtomicInteger(1);
+        ThreadFactory tf = r -> {
+            Thread t = new Thread(r, "commentary-" + counter.getAndIncrement());
+            t.setDaemon(true);
+            return t;
+        };
+        return new ThreadPoolExecutor(
+                1,
+                2,
+                60L,
+                TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(capacity),
+                tf,
+                new ThreadPoolExecutor.AbortPolicy()
+        );
+    }
 }
