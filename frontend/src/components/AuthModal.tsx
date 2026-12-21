@@ -78,7 +78,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
       aria-modal="true"
       aria-labelledby="auth-dialog-title"
     >
-      <div className="kb-card w-full max-w-md rounded-panel p-6 sm:p-7">
+      <div className="kb-card kb-modal-in w-full max-w-md rounded-panel p-6 sm:p-7">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex rounded-xl border border-line bg-cardSubtle p-1" role="group" aria-label="Auth mode">
             <button

@@ -83,6 +83,7 @@ export function App() {
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                className="kb-pulse-stroke"
               />
             </svg>
           </div>
@@ -165,9 +166,11 @@ export function App() {
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
         <div
+          key={activeTab}
           id={`panel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`tab-${activeTab}`}
+          className="kb-fade-up"
         >
           {activeTab === 'live' && (
             <LiveFeed

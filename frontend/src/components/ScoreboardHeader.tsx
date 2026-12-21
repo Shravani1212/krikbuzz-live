@@ -65,7 +65,10 @@ export function ScoreboardHeader({ match, scoreboard, status, onRetry }: Scorebo
             <span className="text-xs font-bold uppercase tracking-wider text-muted sm:text-sm">
               {battingTeam}
             </span>
-            <span className="tabular-nums text-4xl font-extrabold tracking-tight text-fg sm:text-5xl">
+            <span
+              key={`${scoreboard.runs}-${scoreboard.wickets}`}
+              className="kb-score-pop tabular-nums text-4xl font-extrabold tracking-tight text-fg sm:text-5xl"
+            >
               {scoreboard.runs}/{scoreboard.wickets}
             </span>
             <span className="tabular-nums text-sm font-bold text-[var(--accent-indigo)] dark:text-[#b4b0ff] sm:text-base">

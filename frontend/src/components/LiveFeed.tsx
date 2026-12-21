@@ -176,7 +176,9 @@ export function LiveFeed({
                 <div className="flex shrink-0 flex-col items-center gap-1">
                   <span
                     style={chip.style}
-                    className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${chip.extraClass}`}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums ${chip.extraClass} ${
+                      isNew ? 'kb-chip-pop' : ''
+                    }`}
                     aria-label={chip.ariaLabel}
                   >
                     {chip.label}

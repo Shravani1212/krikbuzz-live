@@ -83,7 +83,7 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
           id="ask-chatbot-panel"
           role="dialog"
           aria-label="Ask the Match chatbot"
-          className="kb-card fixed bottom-20 right-3 z-40 flex h-[min(70vh,520px)] w-[calc(100vw-24px)] max-w-[390px] flex-col overflow-hidden rounded-panel sm:bottom-24 sm:right-6"
+          className="kb-card kb-panel-in fixed bottom-20 right-3 z-40 flex h-[min(70vh,520px)] w-[calc(100vw-24px)] max-w-[390px] flex-col overflow-hidden rounded-panel sm:bottom-24 sm:right-6"
         >
           <div
             className="flex items-center justify-between gap-2 px-4 py-3 text-white"
@@ -135,7 +135,7 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
             )}
 
             {messages.map((m) => (
-              <div key={m.id} className="space-y-1.5">
+              <div key={m.id} className="kb-msg-in space-y-1.5">
                 <div className="ml-8 rounded-2xl rounded-br-md px-3 py-2 text-xs font-medium text-white shadow-soft"
                   style={{ background: 'linear-gradient(135deg, var(--btn-from) 0%, var(--btn-to) 100%)' }}
                 >
@@ -156,9 +156,13 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
             {asking && (
               <div
                 role="status"
-                className="mr-10 animate-pulse rounded-2xl border border-line bg-card px-3 py-2 text-xs font-semibold text-muted"
+                aria-label="Checking match stats"
+                className="kb-msg-in mr-10 inline-flex items-center gap-1.5 rounded-2xl border border-line bg-card px-3.5 py-2.5 text-xs font-semibold text-muted shadow-soft"
               >
-                Checking match stats...
+                <span className="kb-typing-dot" aria-hidden="true" />
+                <span className="kb-typing-dot" aria-hidden="true" />
+                <span className="kb-typing-dot" aria-hidden="true" />
+                <span className="ml-1">Checking stats</span>
               </div>
             )}
 
@@ -219,7 +223,9 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
         aria-expanded={open}
         aria-controls="ask-chatbot-panel"
         aria-label={open ? 'Close Ask the Match chatbot' : 'Open Ask the Match chatbot'}
-        className="kb-btn-primary fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold shadow-card sm:bottom-6 sm:right-6"
+        className={`kb-btn-primary fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold shadow-card sm:bottom-6 sm:right-6 ${
+          open ? '' : 'kb-float'
+        }`}
       >
         {open ? (
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
