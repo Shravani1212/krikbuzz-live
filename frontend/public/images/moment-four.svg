@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Four runs boundary illustration">
+  <defs>
+    <radialGradient id="f-ball" cx="35%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#F0646A"/>
+      <stop offset="0.55" stop-color="#C7242C"/>
+      <stop offset="1" stop-color="#7E0F16"/>
+    </radialGradient>
+    <linearGradient id="f-trail" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#A5F3FC" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="f-rope" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#CCFBF1" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <!-- soft glowing halo -->
+  <circle cx="60" cy="60" r="52" fill="#FFFFFF" fill-opacity="0.14"/>
+  <!-- vertical dashed boundary rope being crossed -->
+  <line x1="86" y1="16" x2="86" y2="104" stroke="url(#f-rope)" stroke-width="5" stroke-linecap="round" stroke-dasharray="9 8"/>
+  <!-- dynamic speed streaks -->
+  <path d="M12 52 H64" stroke="url(#f-trail)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M18 66 H58" stroke="url(#f-trail)" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+  <path d="M28 40 H56" stroke="url(#f-trail)" stroke-width="3.5" stroke-linecap="round" opacity="0.7"/>
+  <!-- glossy cricket ball racing across rope -->
+  <g transform="translate(56, 36)">
+    <circle cx="24" cy="24" r="21" fill="url(#f-ball)" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.65"/>
+    <path d="M10 11 C 21 19, 21 29, 10 37" fill="none" stroke="#F6E7D8" stroke-width="2" stroke-linecap="round"/>
+    <path d="M38 11 C 27 19, 27 29, 38 37" fill="none" stroke="#F6E7D8" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="17" cy="14" rx="6" ry="3.2" fill="#FFFFFF" opacity="0.3" transform="rotate(-28 17 14)"/>
+  </g>
+  <!-- boundary sparkles -->
+  <g fill="#FEF08A">
+    <path d="M104 28 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"/>
+    <circle cx="106" cy="84" r="3.5"/>
+  </g>
+  <g fill="#A5F3FC" opacity="0.9">
+    <circle cx="96" cy="18" r="2.8"/>
+    <circle cx="24" cy="82" r="2.5"/>
+    <circle cx="64" cy="96" r="3"/>
+  </g>
+  <!-- crisp 4 badge -->
+  <g transform="translate(18, 72)">
+    <rect x="0" y="0" width="32" height="30" rx="8" fill="#0B7285" stroke="#FFFFFF" stroke-width="2"/>
+    <text x="16" y="22" text-anchor="middle" fill="#FFFFFF" font-size="20" font-weight="900" font-family="Plus Jakarta Sans, Inter, sans-serif">4</text>
+  </g>
+</svg>

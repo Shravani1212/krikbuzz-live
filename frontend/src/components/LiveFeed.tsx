@@ -219,6 +219,35 @@ export function LiveFeed({
                         : `${ball.totalRuns} ${ball.totalRuns === 1 ? 'run' : 'runs'} on the delivery.`)}
                   </p>
                 </div>
+
+                {(ball.wicket || isFour || isSix) && (
+                  <div
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl p-1 shadow-soft sm:h-12 sm:w-12"
+                    style={{
+                      background: ball.wicket
+                        ? 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)'
+                        : isSix
+                          ? 'linear-gradient(135deg, #377620 0%, #4d9f2f 100%)'
+                          : 'linear-gradient(135deg, #0b7285 0%, #0e8fa6 100%)',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <img
+                      src={
+                        ball.wicket
+                          ? '/images/moment-wicket.svg'
+                          : isSix
+                            ? '/images/moment-six.svg'
+                            : '/images/moment-four.svg'
+                      }
+                      alt=""
+                      width={40}
+                      height={40}
+                      draggable={false}
+                      className="h-full w-full select-none object-contain"
+                    />
+                  </div>
+                )}
               </article>
             </li>
           );

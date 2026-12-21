@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Stumps } from './CricketAssets';
 
 export type MomentKind = 'FOUR' | 'SIX' | 'WICKET';
+
+const MOMENT_IMAGE: Record<MomentKind, string> = {
+  FOUR: '/images/moment-four.svg',
+  SIX: '/images/moment-six.svg',
+  WICKET: '/images/moment-wicket.svg',
+};
 
 export interface MomentEvent {
   seq: number;
@@ -146,12 +151,22 @@ export function MomentOverlay({ event }: { event: MomentEvent | null }) {
         <div
           key={active.seq}
           style={{ background: bannerBg }}
-          className={`relative flex items-center gap-3 rounded-2xl border border-white/40 px-5 py-2.5 text-white shadow-2xl sm:px-6 sm:py-3 ${
+          className={`relative flex items-center gap-3 rounded-2xl border border-white/40 px-4 py-2 text-white shadow-2xl sm:gap-4 sm:px-5 sm:py-2.5 ${
             reducedMotion ? '' : 'kb-moment-banner'
           }`}
         >
-          {isWicket && <Stumps size={34} scattered={!reducedMotion} className="shrink-0" />}
-          <div className="min-w-0 text-center">
+          <img
+            src={MOMENT_IMAGE[active.kind]}
+            alt=""
+            width={56}
+            height={56}
+            draggable={false}
+            aria-hidden="true"
+            className={`h-12 w-12 shrink-0 select-none object-contain drop-shadow-md sm:h-14 sm:w-14 ${
+              reducedMotion ? '' : 'kb-chip-pop'
+            }`}
+          />
+          <div className="min-w-0 text-left">
             <p className="text-xl font-black leading-tight tracking-wider sm:text-2xl">
               {active.kind}!
             </p>

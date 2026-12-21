@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Six runs maximum illustration">
+  <defs>
+    <radialGradient id="s-ball" cx="35%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#F0646A"/>
+      <stop offset="0.55" stop-color="#C7242C"/>
+      <stop offset="1" stop-color="#7E0F16"/>
+    </radialGradient>
+    <linearGradient id="s-wood" x1="0" x2="1">
+      <stop offset="0" stop-color="#E9C98F"/>
+      <stop offset="0.5" stop-color="#F6DEB0"/>
+      <stop offset="1" stop-color="#D7AE6C"/>
+    </linearGradient>
+    <linearGradient id="s-grip" x1="0" x2="1">
+      <stop offset="0" stop-color="#5B2BC9"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="s-arc" x1="0" x2="1" y1="1" y2="0">
+      <stop offset="0" stop-color="#FEF08A" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#FEF08A" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <!-- soft glowing halo -->
+  <circle cx="60" cy="60" r="52" fill="#FFFFFF" fill-opacity="0.14"/>
+  <!-- boundary rope arc at bottom -->
+  <path d="M14 96 Q60 76 106 96" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="4" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <!-- soaring parabolic arc -->
+  <path d="M36 74 Q54 20 92 28" fill="none" stroke="url(#s-arc)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M40 78 Q58 32 90 34" fill="none" stroke="#BBF7D0" stroke-opacity="0.65" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/>
+  <!-- swinging bat matching uploaded bat.svg -->
+  <g transform="translate(26, 48) rotate(-34 16 26) scale(0.18)">
+    <rect x="50" y="8" width="20" height="132" rx="9" fill="#C9A06A"/>
+    <rect x="48" y="12" width="24" height="96" rx="10" fill="url(#s-grip)"/>
+    <path d="M52 138 L68 138 L104 178 L104 350 Q104 370 84 370 H36 Q16 370 16 350 L16 178 Z" fill="url(#s-wood)" stroke="#FFFFFF" stroke-width="6" stroke-opacity="0.55"/>
+    <rect x="30" y="228" width="60" height="64" rx="8" fill="#6D4AC4"/>
+  </g>
+  <!-- flying glossy cricket ball high over the rope -->
+  <g transform="translate(74, 12)">
+    <circle cx="17" cy="17" r="15" fill="url(#s-ball)" stroke="#FFFFFF" stroke-width="1.8" stroke-opacity="0.75"/>
+    <path d="M7 8 C 14 14, 14 20, 7 26" fill="none" stroke="#F6E7D8" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M27 8 C 20 14, 20 20, 27 26" fill="none" stroke="#F6E7D8" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="12" cy="10" rx="4.5" ry="2.2" fill="#FFFFFF" opacity="0.32" transform="rotate(-28 12 10)"/>
+  </g>
+  <!-- celebratory stars -->
+  <g fill="#FEF08A">
+    <path d="M54 20 l2.4 6.5 6.6 2.2 -6.6 2.3 -2.4 6.5 -2.4 -6.5 -6.6 -2.3 6.6 -2.2z"/>
+    <path d="M106 54 l1.8 4.8 4.8 1.6 -4.8 1.7 -1.8 4.8 -1.8 -4.8 -4.8 -1.7 4.8 -1.6z"/>
+    <circle cx="24" cy="30" r="3"/>
+  </g>
+  <!-- crisp 6 badge -->
+  <g transform="translate(72, 68)">
+    <rect x="0" y="0" width="32" height="30" rx="8" fill="#2B5F18" stroke="#FEF08A" stroke-width="2"/>
+    <text x="16" y="22" text-anchor="middle" fill="#FFFFFF" font-size="20" font-weight="900" font-family="Plus Jakarta Sans, Inter, sans-serif">6</text>
+  </g>
+</svg>
