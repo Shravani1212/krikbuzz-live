@@ -9,6 +9,7 @@ import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -34,6 +35,7 @@ public class RequestBodySizeLimitFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
     private final long maxBytes;
 
+    @Autowired
     public RequestBodySizeLimitFilter(ObjectMapper objectMapper) {
         this(objectMapper, MAX_BODY_BYTES);
     }
