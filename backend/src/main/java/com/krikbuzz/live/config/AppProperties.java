@@ -72,6 +72,7 @@ public record AppProperties(
             }
             return Arrays.stream(allowedOrigins.split(","))
                     .map(String::trim)
+                    .map(s -> s.replaceAll("/+$", ""))
                     .filter(s -> !s.isEmpty())
                     .toList();
         }
