@@ -165,6 +165,9 @@ Defaults to `VITE_API_URL=http://localhost:8081` and `VITE_WS_URL=ws://localhost
 | `WS_PING_INTERVAL_MS` | No | `25000` | Server WebSocket ping interval |
 | `BALL_RETENTION_KEEP_GAMES` | No | `0` | Optional retention: keep the most recent `N` `game_number`s (`0` = keep all, disabled) |
 | `BALL_RETENTION_BATCH_SIZE` | No | `1000` | Max rows deleted per batch when retention pruning runs |
+| `REDIS_ENABLED` | No | `false` | Enables cross-instance Redis Pub/Sub WS fan-out (`G1`, opt-in) |
+| `REDIS_URL` | No | `redis://localhost:6379` | Redis URL (`redis://` or `rediss://` TLS, e.g. Render Key Value / Upstash) |
+| `REDIS_CHANNEL_PREFIX` | No | `krikbuzz:match:` | Redis Pub/Sub channel prefix per match |
 
 ### Frontend on Vercel (`/frontend`)
 - Root directory: `frontend`
@@ -368,7 +371,7 @@ A **single WebSocket server instance** breaks first:
 
 ## Testing
 
-### Backend Unit & Integration Tests (**84** tests across 20 classes)
+### Backend Unit & Integration Tests (**87** tests across 21 classes)
 ```powershell
 cd backend
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.12"
@@ -405,6 +408,24 @@ Override target with `node loadtest.js wss://<your-host>/ws?matchId=demo`.
 
 ---
 
+## Multi-Instance WebSocket Scaling (G1: Redis Pub/Sub)
+
+Optional cross-instance fan-out is implemented in `MatchEventBus`, `RedisMatchEventBus`, and `RedisPubSubConfig` (disabled by default via `REDIS_ENABLED=false`, so single-node deployments need no Redis instance).
+
+- When `REDIS_ENABLED=true`, each node publishes `{originInstanceId, matchId, payload}` to `<REDIS_CHANNEL_PREFIX><matchId>` after local delivery.
+- Peer nodes ignore self-echoed messages matching their own `originInstanceId` and route remote events into `MatchHub.deliverLocal(...)` (updating their local `ReplayCache` and fanning out to local sockets without re-publishing).
+- Redis publish failures are caught and logged without disrupting local clients or the simulator.
+- Run the 2-node demo locally with [docker-compose.yml](docker-compose.yml):
+  ```powershell
+  $env:JWT_SECRET = "<random-string-at-least-32-bytes>"
+  $env:ADMIN_EMAIL = "<your-admin-email>"
+  $env:ADMIN_PASSWORD = "<your-admin-password>"
+  docker compose up --build
+  ```
+  `backend-1` (`:8081`, `SIMULATOR_ENABLED=true`) and `backend-2` (`:8082`, `SIMULATOR_ENABLED=false`) share every ball, commentary, chat, leaderboard update, and innings summary via Redis Pub/Sub.
+
+---
+
 ## Large-History Safety & Retention
 
 - **`GET /api/matches/{id}/balls?since=<seq>`:** Streams `{"balls":[...]}` directly from PostgreSQL using keyset pagination (`WS_REPLAY_PAGE_SIZE`, default `500`) with gzip response compression enabled (`SERVER_COMPRESSION_ENABLED=true`, `min-response-size: 1024`), keeping heap usage constant even at 50,000+ balls without pinning a DB connection during client reads.
@@ -428,7 +449,6 @@ Built with `vite-plugin-pwa` (Workbox service worker, `registerType: 'autoUpdate
 
 ## What I Would Do Next
 
-- **Redis Pub/Sub + multi-instance WS hub** so the live feed scales horizontally across multiple nodes with a shared replay ring buffer.
 - **Gemini `429` circuit-breaker cooldown** in `CommentaryService` so quota hits back off quietly to templates instead of retrying every 2 seconds.
 - **Re-encode `hero-stadium.mp4`** (currently `4.63 MB`, lazy-loaded via `preload="none"`) down below ~500 KB or replace it with a pure CSS animation.
 - **VAPID server-side Web Push** to deliver wicket alerts even when every app tab is closed.

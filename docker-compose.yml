@@ -1,0 +1,80 @@
+# Local 2-node horizontal WebSocket scaling demo (G1: Redis Pub/Sub).
+# Usage:
+#   JWT_SECRET=<32+-char-secret> ADMIN_EMAIL=<email> ADMIN_PASSWORD=<pass> docker compose up --build
+#
+# Connect one fan to ws://localhost:8081/ws?matchId=demo&since=0 (backend-1, simulator on)
+# and another fan to ws://localhost:8082/ws?matchId=demo&since=0 (backend-2, simulator off).
+# Both receive every ball, commentary, chat, leaderboard, and innings summary via Redis Pub/Sub.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: krikbuzz
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d krikbuzz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend-1:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: "8081"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/krikbuzz
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SIMULATOR_ENABLED: "true"
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8081:8081"
+
+  backend-2:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend-1:
+        condition: service_started
+    environment:
+      PORT: "8082"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/krikbuzz
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SIMULATOR_ENABLED: "false"
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8082:8082"

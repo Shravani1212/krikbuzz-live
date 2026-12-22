@@ -8,6 +8,7 @@ import com.krikbuzz.live.match.BallDto;
 import com.krikbuzz.live.match.BallRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.PageRequest;
@@ -34,6 +35,8 @@ public class MatchHub {
     private final BallRepository ballRepository;
     private final ObjectMapper objectMapper;
     private final Executor sendExecutor;
+    private final ObjectProvider<MatchEventBus> eventBusProvider;
+    private final MatchEventBus directEventBus;
     private final int replayCacheSize;
     private final int replayPageSize;
     private final int maxSessionBufferSize;
@@ -49,10 +52,13 @@ public class MatchHub {
     public MatchHub(BallRepository ballRepository,
                     ObjectMapper objectMapper,
                     AppProperties props,
-                    @Qualifier("wsSendExecutor") Executor sendExecutor) {
+                    @Qualifier("wsSendExecutor") Executor sendExecutor,
+                    ObjectProvider<MatchEventBus> eventBusProvider) {
         this.ballRepository = ballRepository;
         this.objectMapper = objectMapper;
         this.sendExecutor = sendExecutor;
+        this.eventBusProvider = eventBusProvider;
+        this.directEventBus = null;
         AppProperties.WebSocket ws = props.websocket();
         this.replayCacheSize = ws.replayCacheSize();
         this.replayPageSize = ws.replayPageSize();
@@ -62,12 +68,40 @@ public class MatchHub {
     }
 
     /**
+     * Convenience constructor for synchronous unit tests (optional event bus).
+     */
+    public MatchHub(BallRepository ballRepository,
+                    ObjectMapper objectMapper,
+                    AppProperties props,
+                    Executor sendExecutor,
+                    MatchEventBus directEventBus) {
+        this.ballRepository = ballRepository;
+        this.objectMapper = objectMapper;
+        this.sendExecutor = sendExecutor;
+        this.eventBusProvider = null;
+        this.directEventBus = directEventBus;
+        AppProperties.WebSocket ws = props.websocket();
+        this.replayCacheSize = ws.replayCacheSize();
+        this.replayPageSize = ws.replayPageSize();
+        this.maxSessionBufferSize = ws.maxSessionBufferSize();
+        this.sendTimeLimitMs = ws.sendTimeLimitMs();
+        this.sendBufferSizeBytes = ws.sendBufferSizeBytes();
+    }
+
+    public MatchHub(BallRepository ballRepository,
+                    ObjectMapper objectMapper,
+                    AppProperties props,
+                    Executor sendExecutor) {
+        this(ballRepository, objectMapper, props, sendExecutor, (MatchEventBus) null);
+    }
+
+    /**
      * Convenience constructor for synchronous unit tests.
      */
     public MatchHub(BallRepository ballRepository,
                     ObjectMapper objectMapper,
                     AppProperties props) {
-        this(ballRepository, objectMapper, props, Runnable::run);
+        this(ballRepository, objectMapper, props, Runnable::run, (MatchEventBus) null);
     }
 
     public void register(String matchId, int since, WebSocketSession rawSession) {
@@ -123,6 +157,7 @@ public class MatchHub {
             String json = objectMapper.writeValueAsString(ball);
             cacheBall(matchId, ball.seq(), json);
             int clients = deliverToRoom(matchId, new QueuedMessage(true, ball.seq(), json));
+            publishToBus(matchId, json);
             long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
             return new BroadcastMetrics(clients, elapsedMs);
         } catch (Exception ex) {
@@ -133,10 +168,20 @@ public class MatchHub {
     }
 
     /**
-     * Broadcasts an already-serialized JSON message (ball or non-ball) to all clients of a match.
+     * Broadcasts an already-serialized JSON message (ball or non-ball) to local clients
+     * and publishes it to peer WebSocket instances when Redis Pub/Sub is enabled.
      * Never throws so it cannot disrupt callers.
      */
     public void broadcast(String matchId, String json) {
+        deliverLocal(matchId, json);
+        publishToBus(matchId, json);
+    }
+
+    /**
+     * Delivers an already-serialized JSON message ONLY to sessions connected to this node
+     * (never re-published to Redis), updating ReplayCache for "ball" messages.
+     */
+    public void deliverLocal(String matchId, String json) {
         try {
             JsonNode node = objectMapper.readTree(json);
             String type = node.path("type").asText("");
@@ -150,7 +195,20 @@ public class MatchHub {
             }
             deliverToRoom(matchId, message);
         } catch (Exception ex) {
-            log.error("Failed to broadcast message for match {}: {}", matchId, ex.getMessage());
+            log.error("Failed to deliver message for match {}: {}", matchId, ex.getMessage());
+        }
+    }
+
+    private void publishToBus(String matchId, String json) {
+        try {
+            MatchEventBus bus = directEventBus != null
+                    ? directEventBus
+                    : (eventBusProvider != null ? eventBusProvider.getIfAvailable() : null);
+            if (bus != null) {
+                bus.publish(matchId, json);
+            }
+        } catch (Exception ex) {
+            log.warn("Event bus publish failed for match={} (local clients unaffected): {}", matchId, ex.getMessage());
         }
     }
 

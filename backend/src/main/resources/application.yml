@@ -24,6 +24,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    redis:
+      repositories:
+        enabled: false
 
 app:
   database:
@@ -79,3 +83,8 @@ app:
   retention:
     keep-games: ${BALL_RETENTION_KEEP_GAMES:0}
     prune-batch-size: ${BALL_RETENTION_BATCH_SIZE:1000}
+
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+    url: ${REDIS_URL:redis://localhost:6379}
+    channel-prefix: ${REDIS_CHANNEL_PREFIX:krikbuzz:match:}

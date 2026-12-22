@@ -15,7 +15,8 @@ public record AppProperties(
         Simulator simulator,
         WebSocket websocket,
         Commentary commentary,
-        Retention retention
+        Retention retention,
+        Redis redis
 ) {
     @ConstructorBinding
     public AppProperties {
@@ -28,18 +29,30 @@ public record AppProperties(
         if (retention == null) {
             retention = new Retention(0, 1000);
         }
+        if (redis == null) {
+            redis = new Redis(false, "redis://localhost:6379", "krikbuzz:match:");
+        }
+    }
+
+    public AppProperties(Database database, Security security, Cors cors,
+                         Gemini gemini, Simulator simulator, WebSocket websocket,
+                         Commentary commentary, Retention retention) {
+        this(database, security, cors, gemini, simulator, websocket, commentary, retention,
+                new Redis(false, "redis://localhost:6379", "krikbuzz:match:"));
     }
 
     public AppProperties(Database database, Security security, Cors cors,
                          Gemini gemini, Simulator simulator, WebSocket websocket,
                          Commentary commentary) {
-        this(database, security, cors, gemini, simulator, websocket, commentary, new Retention(0, 1000));
+        this(database, security, cors, gemini, simulator, websocket, commentary,
+                new Retention(0, 1000), new Redis(false, "redis://localhost:6379", "krikbuzz:match:"));
     }
 
     public AppProperties(Database database, Security security, Cors cors,
                          Gemini gemini, Simulator simulator, WebSocket websocket) {
         this(database, security, cors, gemini, simulator, websocket,
-                new Commentary(4, 10000L, 64, 2), new Retention(0, 1000));
+                new Commentary(4, 10000L, 64, 2), new Retention(0, 1000),
+                new Redis(false, "redis://localhost:6379", "krikbuzz:match:"));
     }
     public record Database(
             String url,
@@ -165,6 +178,18 @@ public record AppProperties(
         public Retention {
             if (keepGames < 0) keepGames = 0;
             if (pruneBatchSize <= 0) pruneBatchSize = 1000;
+        }
+    }
+
+    public record Redis(
+            boolean enabled,
+            String url,
+            String channelPrefix
+    ) {
+        @ConstructorBinding
+        public Redis {
+            if (url == null || url.isBlank()) url = "redis://localhost:6379";
+            if (channelPrefix == null || channelPrefix.isBlank()) channelPrefix = "krikbuzz:match:";
         }
     }
 }
