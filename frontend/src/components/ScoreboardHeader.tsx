@@ -81,7 +81,7 @@ export function ScoreboardHeader({
             >
               {scoreboard.runs}/{scoreboard.wickets}
             </span>
-            <span className="tabular-nums text-xs font-bold text-[var(--accent-indigo)] dark:text-[#b4b0ff]">
+            <span className="tabular-nums text-xs font-bold text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
               {scoreboard.overs}/{oversLimit}
             </span>
             <span className="truncate text-[11px] font-semibold tabular-nums text-muted">
@@ -106,7 +106,7 @@ export function ScoreboardHeader({
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/75 via-white/60 to-white/90 dark:from-[#1e1a3c]/85 dark:via-[#1e1a3c]/68 dark:to-[#1e1a3c]/92"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/75 via-white/58 to-white/90 dark:from-[#0c1b33]/82 dark:via-[#0c1b33]/65 dark:to-[#0c1b33]/92"
           />
           <div className="relative z-10 flex items-center justify-between gap-2 border-b border-line/80 px-5 py-1.5">
             <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -124,7 +124,7 @@ export function ScoreboardHeader({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold text-fg">{teamA}</p>
                   {battingTeam === teamA && (
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-indigo)] dark:text-[#b8b4ff]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
                       Batting
                     </p>
                   )}
@@ -138,7 +138,7 @@ export function ScoreboardHeader({
                 >
                   {scoreboard.runs}/{scoreboard.wickets}
                 </span>
-                <p className="tabular-nums text-xs font-bold text-[var(--accent-indigo)] dark:text-[#b4b0ff]">
+                <p className="tabular-nums text-xs font-bold text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
                   {scoreboard.overs} / {oversLimit} ov
                 </p>
               </div>
@@ -147,7 +147,7 @@ export function ScoreboardHeader({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold text-fg">{teamB}</p>
                   {battingTeam === teamB && (
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-teal-strong)] dark:text-[#5dd4e8]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-magenta)] dark:text-[#fdba74]">
                       Batting
                     </p>
                   )}
@@ -220,7 +220,7 @@ export function ScoreboardHeader({
                       {b.name}
                       {b.onStrike ? '*' : ''}
                     </span>
-                    <span className="tabular-nums font-semibold text-[var(--accent-indigo)] dark:text-[#c5c1ff]">
+                    <span className="tabular-nums font-semibold text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
                       {b.runs}({b.balls})
                     </span>
                     <span className="tabular-nums text-muted">
@@ -236,7 +236,7 @@ export function ScoreboardHeader({
               {bowler ? (
                 <span className="whitespace-nowrap">
                   <span className="font-bold text-fg">{bowler.name}</span>{' '}
-                  <span className="tabular-nums font-semibold text-[var(--accent-magenta)] dark:text-[#f0a3f4]">
+                  <span className="tabular-nums font-semibold text-[var(--accent-magenta)] dark:text-[#fdba74]">
                     {bowler.figures}
                   </span>
                 </span>

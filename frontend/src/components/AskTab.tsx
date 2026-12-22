@@ -89,7 +89,7 @@ export function AskTab({ matchId }: { matchId: string }) {
               type="button"
               disabled={asking}
               onClick={() => submitQuestion(s)}
-              className="rounded-full border border-line bg-cardSubtle px-3 py-1.5 text-xs font-semibold text-fg transition hover:border-primaryFrom hover:text-[var(--accent-indigo)] dark:hover:text-[#c5c1ff] disabled:opacity-50"
+              className="rounded-full border border-line bg-cardSubtle px-3 py-1.5 text-xs font-semibold text-fg transition hover:border-primaryFrom hover:text-[var(--accent-indigo)] dark:hover:text-[#7dd3fc] disabled:opacity-50"
             >
               {s}
             </button>
@@ -100,7 +100,7 @@ export function AskTab({ matchId }: { matchId: string }) {
       {asking && (
         <div
           role="status"
-          className="kb-card animate-pulse rounded-card p-4 text-sm font-semibold text-[var(--accent-indigo)] dark:text-[#c5c1ff]"
+          className="kb-card animate-pulse rounded-card p-4 text-sm font-semibold text-[var(--accent-indigo)] dark:text-[#7dd3fc]"
         >
           Checking recorded match stats...
         </div>

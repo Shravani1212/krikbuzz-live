@@ -73,7 +73,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f0c24]/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050c1a]/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-dialog-title"
@@ -121,7 +121,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
         </div>
 
         <div className="mt-5 text-center">
-          <div className="mx-auto h-32 w-32 overflow-hidden rounded-3xl border border-line bg-white shadow-soft dark:bg-[#ece9fb]">
+          <div className="mx-auto h-32 w-32 overflow-hidden rounded-3xl border border-line bg-white shadow-soft dark:bg-[#e8f1fb]">
             <img
               src="/images/cricket-kit-3d.jpg"
               alt=""

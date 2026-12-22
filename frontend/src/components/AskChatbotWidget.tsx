@@ -116,7 +116,7 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
             {messages.length === 0 && !asking && (
               <div className="space-y-3">
                 <div className="kb-card flex items-center gap-3 overflow-hidden rounded-2xl p-3 text-xs leading-relaxed text-muted">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-white shadow-soft dark:bg-[#ece9fb]">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-white shadow-soft dark:bg-[#e8f1fb]">
                     <img
                       src="/images/cricket-kit-3d.jpg"
                       alt=""
@@ -136,7 +136,7 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
                       type="button"
                       disabled={asking}
                       onClick={() => submitQuestion(s)}
-                      className="rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-fg shadow-soft transition hover:border-primaryFrom hover:text-[var(--accent-indigo)] dark:hover:text-[#c5c1ff] disabled:opacity-50"
+                      className="rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-semibold text-fg shadow-soft transition hover:border-primaryFrom hover:text-[var(--accent-indigo)] dark:hover:text-[#7dd3fc] disabled:opacity-50"
                     >
                       {s}
                     </button>

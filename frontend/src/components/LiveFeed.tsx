@@ -164,7 +164,7 @@ export function LiveFeed({
                     aria-hidden="true"
                   />
                   <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--accent-indigo)]/40 bg-card px-3 py-1 text-xs font-bold shadow-soft">
-                    <span className="text-[var(--accent-indigo)] dark:text-[#b8b4ff] tabular-nums">
+                    <span className="text-[var(--accent-indigo)] dark:text-[#7dd3fc] tabular-nums">
                       Over {ball.over}:
                     </span>
                     {summary && (

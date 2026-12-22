@@ -136,8 +136,8 @@ export function ChatTab({
                   <span
                     className={`text-xs font-bold ${
                       isMe
-                        ? 'text-[var(--accent-indigo)] dark:text-[#c5c1ff]'
-                        : 'text-[var(--accent-magenta)] dark:text-[#f0a3f4]'
+                        ? 'text-[var(--accent-indigo)] dark:text-[#7dd3fc]'
+                        : 'text-[var(--accent-magenta)] dark:text-[#fdba74]'
                     }`}
                   >
                     {m.userName}

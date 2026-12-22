@@ -48,7 +48,7 @@ export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
 
   return (
     <section aria-label="Featured match video" className="w-full px-4 pb-1 pt-2 md:px-6 lg:px-8">
-      <div className="kb-card relative h-[148px] w-full overflow-hidden rounded-panel bg-[#12102b] sm:h-[180px] lg:h-[210px]">
+      <div className="kb-card relative h-[148px] w-full overflow-hidden rounded-panel bg-[#060e1f] sm:h-[180px] lg:h-[210px]">
         {!videoFailed ? (
           <video
             ref={videoRef}
@@ -75,13 +75,13 @@ export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
         {/* Cinematic dark gradient scrim for crisp AA+ overlay text */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#12102b]/85 via-[#12102b]/25 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050c1a]/88 via-[#061830]/28 to-transparent"
         />
 
         {/* Overlay match title & live badge */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 sm:p-5">
           <div className="min-w-0">
-            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#12102b]/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#061830]/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   status === 'live' ? 'bg-[#4ade80] animate-pulse' : 'bg-[#fbbf24]'

@@ -148,8 +148,8 @@ export function TeamCrest({
   size?: number;
 }) {
   const gradId = `kb-crest-${variant}`;
-  const from = variant === 'a' ? '#6d4ac4' : '#0e8fa6';
-  const to = variant === 'a' ? '#4f46e5' : '#4d9f2f';
+  const from = variant === 'a' ? '#0b4fe3' : '#ea580c';
+  const to = variant === 'a' ? '#06b6d4' : '#f59e0b';
   const initials = getInitials(name);
 
   return (
@@ -222,7 +222,7 @@ export function PitchGraphic({
         </span>
       </div>
 
-      <div className="relative h-[160px] w-full overflow-hidden rounded-2xl border border-line bg-white shadow-soft lg:h-[175px] lg:max-h-[180px] dark:bg-[#ece9fb]">
+      <div className="relative h-[160px] w-full overflow-hidden rounded-2xl border border-line bg-white shadow-soft lg:h-[175px] lg:max-h-[180px] dark:bg-[#e8f1fb]">
         <img
           src="/images/stadium-oval.jpg"
           alt=""

@@ -49,7 +49,7 @@ export function LeaderboardTab({
           className="kb-card rounded-card border-[var(--accent-indigo)]/35 px-4 py-3 text-xs font-semibold text-fg"
         >
           Last scored: Innings {lastScoredOver.innings}, Over {lastScoredOver.over} —{' '}
-          <span className="tabular-nums text-[var(--accent-magenta)] dark:text-[#f0a3f4]">
+          <span className="tabular-nums text-[var(--accent-magenta)] dark:text-[#fdba74]">
             {lastScoredOver.actualRuns} runs
           </span>{' '}
           ({lastScoredOver.actualBucket})

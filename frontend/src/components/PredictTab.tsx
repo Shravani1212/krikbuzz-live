@@ -23,19 +23,19 @@ const BUCKETS: {
     value: '0-5',
     label: '0–5',
     hint: 'Tight over',
-    gradient: 'linear-gradient(135deg, var(--accent-indigo) 0%, var(--accent-blue) 100%)',
+    gradient: 'linear-gradient(135deg, #0b4fe3 0%, #0e7490 100%)',
   },
   {
     value: '6-10',
     label: '6–10',
     hint: 'Steady over',
-    gradient: 'linear-gradient(135deg, var(--btn-from) 0%, var(--accent-magenta) 100%)',
+    gradient: 'linear-gradient(135deg, #9a3412 0%, #c2410c 100%)',
   },
   {
     value: '11+',
     label: '11+',
     hint: 'Big over',
-    gradient: 'linear-gradient(135deg, var(--accent-teal-strong) 0%, var(--accent-green-strong) 100%)',
+    gradient: 'linear-gradient(135deg, #047857 0%, #15803d 100%)',
   },
 ];
 
@@ -175,7 +175,7 @@ export function PredictTab({
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {targetOverInfo.over !== null ? (
-              <span className="shrink-0 rounded-full border border-[var(--accent-indigo)]/35 bg-cardSubtle px-3 py-1 text-xs font-bold text-[var(--accent-indigo)] dark:text-[#c5c1ff] tabular-nums">
+              <span className="shrink-0 rounded-full border border-[var(--accent-indigo)]/35 bg-cardSubtle px-3 py-1 text-xs font-bold text-[var(--accent-indigo)] dark:text-[#7dd3fc] tabular-nums">
                 Inn {targetOverInfo.innings} · Over {targetOverInfo.over}
               </span>
             ) : (
@@ -183,7 +183,7 @@ export function PredictTab({
                 LOCKED
               </span>
             )}
-            <div className="hidden h-16 w-16 overflow-hidden rounded-2xl border border-line bg-white shadow-soft sm:block dark:bg-[#ece9fb]">
+            <div className="hidden h-16 w-16 overflow-hidden rounded-2xl border border-line bg-white shadow-soft sm:block dark:bg-[#e8f1fb]">
               <img
                 src="/images/cricket-kit-3d.jpg"
                 alt=""
@@ -277,7 +277,7 @@ export function PredictTab({
             <button
               type="button"
               onClick={loadHistory}
-              className="text-xs font-bold text-[var(--accent-indigo)] dark:text-[#b8b4ff] hover:underline"
+              className="text-xs font-bold text-[var(--accent-indigo)] dark:text-[#7dd3fc] hover:underline"
             >
               Refresh
             </button>
