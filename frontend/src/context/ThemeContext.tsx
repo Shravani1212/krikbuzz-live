@@ -15,8 +15,8 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'dark';
-  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function readStoredChoice(): ThemeChoice {
@@ -26,7 +26,7 @@ function readStoredChoice(): ThemeChoice {
   } catch {
     // Ignore storage errors
   }
-  return 'dark';
+  return 'light';
 }
 
 function applyTheme(resolved: ResolvedTheme) {
