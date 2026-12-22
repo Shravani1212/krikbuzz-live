@@ -1,6 +1,7 @@
 import { useAuth } from '../context/AuthContext';
 import type { LastScoredOver } from '../hooks/useMatchSocket';
 import type { LeaderboardEntry } from '../types';
+import { PlayerAvatar } from './PlayerAvatar';
 import { EmptyState, ErrorState, LoadingSkeleton } from './StatusStates';
 
 interface LeaderboardTabProps {
@@ -10,6 +11,8 @@ interface LeaderboardTabProps {
   error: string | null;
   onRetry: () => void;
 }
+
+const AVATAR_COLORS = ['#1e6bff', '#ffc21a', '#ff7a1a', '#e11d8f', '#b8f32b', '#3b82f6'];
 
 const ACCENT_RAMP = [
   'linear-gradient(90deg, #1e6bff, #b8f32b)',
@@ -101,6 +104,12 @@ export function LeaderboardTab({
                         {entry.rank}
                       </span>
                     )}
+                    <PlayerAvatar
+                      name={entry.name}
+                      color={AVATAR_COLORS[idx % AVATAR_COLORS.length]}
+                      role="none"
+                      size={36}
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-fg">
                         {entry.name}

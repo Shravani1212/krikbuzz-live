@@ -60,9 +60,9 @@ app:
     overs-per-innings: ${OVERS_PER_INNINGS:20}
     demo-match:
       id: demo
-      title: India XI vs Australia XI (Live Demo)
-      team-a: India XI
-      team-b: Australia XI
+      title: Royal Hawks vs Storm Riders (Live Demo)
+      team-a: Royal Hawks
+      team-b: Storm Riders
 
   websocket:
     send-time-limit-ms: ${WS_SEND_TIME_LIMIT_MS:5000}

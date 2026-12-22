@@ -23,7 +23,7 @@ public final class GroundingValidator {
             "Bowler", "Batter", "Batting", "Bowling", "Match", "Current", "Last", "Both",
             "Tied", "Only", "Zero", "One", "Two", "Three", "Five", "Yes",
             "What", "Who", "How", "There", "Here", "Between", "Against", "Each", "All",
-            "India", "Australia", "Team", "None", "Figures", "Economy", "Maiden", "Dot",
+            "India", "Australia", "Royal", "Hawks", "Storm", "Riders", "Team", "None", "Figures", "Economy", "Maiden", "Dot",
             "Caught", "Bowled", "Lbw", "Run Out", "Stumped", "Live", "Demo"
     );
 

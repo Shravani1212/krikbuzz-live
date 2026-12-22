@@ -2,7 +2,8 @@ import type { DerivedScoreboard } from '../hooks/useMatchSocket';
 import type { BallDto, ConnectionStatus, MatchDto } from '../types';
 import { computeActiveBatters, computeCurrentBowlerFigures } from '../utils/matchStats';
 import { formatOfflineTime } from '../utils/offlineSnapshot';
-import { Bat, CricketBall, TeamCrest } from './CricketAssets';
+import { TeamCrest } from './CricketAssets';
+import { PlayerAvatar } from './PlayerAvatar';
 import { ConnectionPill } from './StatusStates';
 
 interface ScoreboardHeaderProps {
@@ -24,9 +25,11 @@ export function ScoreboardHeader({
 }: ScoreboardHeaderProps) {
   const currentInnings = match?.currentInnings ?? 1;
   const oversLimit = match?.oversPerInnings ?? 20;
-  const teamA = match?.teamA ?? 'Team A';
-  const teamB = match?.teamB ?? 'Team B';
+  const teamA = match?.teamA ?? 'Royal Hawks';
+  const teamB = match?.teamB ?? 'Storm Riders';
   const battingTeam = currentInnings === 1 ? teamA : teamB;
+  const battingTeamKey: 'a' | 'b' = currentInnings === 1 ? 'a' : 'b';
+  const bowlingTeamKey: 'a' | 'b' = currentInnings === 1 ? 'b' : 'a';
 
   const totalBallsInInnings = Math.max(1, oversLimit * 6);
   const overProgressPct = Math.min(100, Math.round((scoreboard.legalBalls / totalBallsInInnings) * 100));
@@ -135,6 +138,45 @@ export function ScoreboardHeader({
                 </span>
               )}
             </div>
+
+            {(batters.length > 0 || bowler) && (
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2 text-[11px]">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  {batters[0] && (
+                    <>
+                      <PlayerAvatar
+                        name={batters[0].name}
+                        team={battingTeamKey}
+                        role="bat"
+                        striker={batters[0].onStrike}
+                        size={28}
+                      />
+                      <span className="truncate font-bold text-fg">
+                        {batters[0].name}{' '}
+                        <span className="tabular-nums text-[var(--accent-indigo)]">
+                          {batters[0].runs}({batters[0].balls})
+                        </span>
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  {bowler && (
+                    <>
+                      <span className="truncate font-bold tabular-nums text-[var(--accent-magenta)]">
+                        {bowler.figures}
+                      </span>
+                      <PlayerAvatar
+                        name={bowler.name}
+                        team={bowlingTeamKey}
+                        role="ball"
+                        size={28}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* DESKTOP & TABLET (>= 768px): full team-color blocks + skewed >= 72px hero score */}
@@ -284,35 +326,50 @@ export function ScoreboardHeader({
 
         {/* Lower-third bar with diagonal edge (tablet & desktop) */}
         <div className="hidden border-t border-line bg-cardSubtle/60 md:flex md:items-center md:justify-between">
-          <div className="kb-diagonal-bar flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 bg-[#0a0f1f] py-1.5 pl-5 pr-8 text-xs text-[#f4f7ff]">
-            <Bat size={16} className="shrink-0" />
+          <div className="kb-diagonal-bar flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 bg-[#0a0f1f] py-2 pl-5 pr-9 text-xs text-[#f4f7ff]">
             {batters.length === 0 ? (
               <span className="font-medium text-[#8fa0c9]">Waiting for first ball</span>
             ) : (
               batters.map((b) => (
-                <span key={b.name} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                  <span className="kb-display text-sm text-[#f4f7ff]">
-                    {b.name}
-                    {b.onStrike ? <span className="text-[#b8f32b]">*</span> : ''}
-                  </span>
-                  <span className="tabular-nums font-bold text-[#b8f32b]">
-                    {b.runs}({b.balls})
-                  </span>
-                  <span className="tabular-nums text-[11px] text-[#8fa0c9]">
-                    SR {b.strikeRate.toFixed(1)}
+                <span key={b.name} className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <PlayerAvatar
+                    name={b.name}
+                    team={battingTeamKey}
+                    role="bat"
+                    striker={b.onStrike}
+                    size={32}
+                  />
+                  <span className="inline-flex items-baseline gap-1.5">
+                    <span className="kb-display text-sm text-[#f4f7ff]">
+                      {b.name}
+                      {b.onStrike ? <span className="text-[#b8f32b]">*</span> : ''}
+                    </span>
+                    <span className="tabular-nums font-bold text-[#b8f32b]">
+                      {b.runs}({b.balls})
+                    </span>
+                    <span className="tabular-nums text-[11px] text-[#8fa0c9]">
+                      SR {b.strikeRate.toFixed(1)}
+                    </span>
                   </span>
                 </span>
               ))
             )}
           </div>
 
-          <div className="flex min-w-0 items-center gap-2 px-5 py-1.5 text-xs">
-            <CricketBall size={14} className="shrink-0" />
+          <div className="flex min-w-0 items-center gap-2.5 px-5 py-2 text-xs">
             {bowler ? (
-              <span className="whitespace-nowrap">
-                <span className="kb-display text-sm text-fg">{bowler.name}</span>{' '}
-                <span className="tabular-nums font-extrabold text-[var(--accent-magenta)]">
-                  {bowler.figures}
+              <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                <PlayerAvatar
+                  name={bowler.name}
+                  team={bowlingTeamKey}
+                  role="ball"
+                  size={32}
+                />
+                <span>
+                  <span className="kb-display text-sm text-fg">{bowler.name}</span>{' '}
+                  <span className="tabular-nums font-extrabold text-[var(--accent-magenta)]">
+                    {bowler.figures}
+                  </span>
                 </span>
               </span>
             ) : (

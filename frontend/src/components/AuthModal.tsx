@@ -187,7 +187,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
                 maxLength={120}
                 required
                 className="kb-input mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
-                placeholder="Virat Fan"
+                placeholder="Hawk Fan"
               />
             </div>
           )}

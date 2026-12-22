@@ -30,20 +30,20 @@ public class BallSimulator {
     private static final long WARN_THRESHOLD_MS = 200L;
 
     private static final String[] TEAM_A_BATTERS = {
-            "Rohit Sharma", "Shubman Gill", "Virat Kohli", "Suryakumar Yadav",
-            "Rishabh Pant", "Hardik Pandya", "Ravindra Jadeja", "Axar Patel",
-            "Kuldeep Yadav", "Jasprit Bumrah", "Mohammed Siraj"
+            "Aarav Mehta", "Kabir Nair", "Rohan Deshmukh", "Vivaan Rao",
+            "Devansh Kulkarni", "Ishaan Verma", "Siddharth Iyer", "Nikhil Kapoor",
+            "Arjun Malhotra", "Karan Sethi", "Pranav Joshi"
     };
     private static final String[] TEAM_B_BATTERS = {
-            "Travis Head", "David Warner", "Mitchell Marsh", "Steve Smith",
-            "Glenn Maxwell", "Marcus Stoinis", "Josh Inglis", "Pat Cummins",
-            "Mitchell Starc", "Adam Zampa", "Josh Hazlewood"
+            "Liam Carter", "Ethan Brooks", "Noah Bennett", "Owen Mercer",
+            "Lucas Hayes", "Mason Reid", "Caleb Foster", "Dylan Cole",
+            "Nathan Price", "Grant Shaw", "Blake Turner"
     };
     private static final String[] TEAM_A_BOWLERS = {
-            "Jasprit Bumrah", "Mohammed Siraj", "Hardik Pandya", "Kuldeep Yadav", "Ravindra Jadeja"
+            "Nikhil Kapoor", "Arjun Malhotra", "Karan Sethi", "Pranav Joshi", "Ishaan Verma"
     };
     private static final String[] TEAM_B_BOWLERS = {
-            "Pat Cummins", "Mitchell Starc", "Josh Hazlewood", "Adam Zampa", "Mitchell Marsh"
+            "Dylan Cole", "Nathan Price", "Grant Shaw", "Blake Turner", "Mason Reid"
     };
     private static final String[] WICKET_TYPES = {"caught", "bowled", "lbw", "run out"};
 

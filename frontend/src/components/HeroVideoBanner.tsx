@@ -44,8 +44,8 @@ export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
     return () => document.removeEventListener('visibilitychange', syncPlayback);
   }, [reducedMotion, videoFailed]);
 
-  const teamA = match?.teamA ?? 'Team A';
-  const teamB = match?.teamB ?? 'Team B';
+  const teamA = match?.teamA ?? 'Royal Hawks';
+  const teamB = match?.teamB ?? 'Storm Riders';
 
   return (
     <section aria-label="Match broadcast strip" className="w-full px-4 pt-2 md:px-6 lg:px-8">
