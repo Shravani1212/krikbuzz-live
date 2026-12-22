@@ -44,4 +44,8 @@ public class User {
     public String getName() { return name; }
     public Role getRole() { return role; }
     public Instant getCreatedAt() { return createdAt; }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }

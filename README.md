@@ -43,3 +43,18 @@ npm run dev
 cd frontend
 npm run build
 ```
+
+## Contract Tests (`/scripts/contract-tests`)
+
+Runs end-to-end contract checks against a live backend (`Node 18+`, built-in `fetch`, and `ws` already installed in `scripts/node_modules`). Prints a `PASS`/`FAIL` line per check and exits non-zero on any failure.
+
+```powershell
+cd scripts
+$env:BASE_URL = "http://localhost:8081"
+$env:WS_URL = "ws://localhost:8081"
+$env:ADMIN_EMAIL = "<your-admin-email>"
+$env:ADMIN_PASSWORD = "<your-admin-password>"
+npm run contract-tests
+```
+
+Covers `/api/health`, signup/login/RBAC (including ignoring `role:"admin"` on signup), `/api/matches` and `?since=<seq>` monotonicity, WebSocket live cadence and reconnect replay (no gaps/duplicates before live), `/simulate` RBAC (`401`/`403`/`200`), predictions (`401`/`400`/`409` duplicate/`409` started over) and leaderboard ranking, chat (`401`/`400`/`201`/`422` moderation/`429` rate limit), and Ask grounding & zero-number refusals.

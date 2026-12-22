@@ -39,7 +39,17 @@ public class AdminSeeder implements ApplicationRunner {
             return;
         }
         String email = security.adminEmail().trim().toLowerCase(Locale.ROOT);
-        if (!userRepository.existsByEmailIgnoreCase(email)) {
+        userRepository.findByEmailIgnoreCase(email).ifPresentOrElse(existing -> {
+            if (existing.getRole() == Role.ADMIN
+                    && !passwordEncoder.matches(security.adminPassword(), existing.getPasswordHash())) {
+                existing.setPasswordHash(passwordEncoder.encode(security.adminPassword()));
+                userRepository.save(existing);
+                log.info("Synced password for configured admin user {}", email);
+            } else if (existing.getRole() != Role.ADMIN) {
+                log.warn("Configured admin email {} already exists with role {}; not overwriting",
+                        email, existing.getRole());
+            }
+        }, () -> {
             User admin = new User(
                     UUID.randomUUID(),
                     email,
@@ -50,6 +60,6 @@ public class AdminSeeder implements ApplicationRunner {
             );
             userRepository.save(admin);
             log.info("Seeded admin user {}", email);
-        }
+        });
     }
 }
