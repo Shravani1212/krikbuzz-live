@@ -1,6 +1,7 @@
 package com.krikbuzz.live.simulator;
 
 import com.krikbuzz.live.ai.CommentaryService;
+import com.krikbuzz.live.ai.InningsSummaryService;
 import com.krikbuzz.live.common.ApiException;
 import com.krikbuzz.live.config.AppProperties;
 import com.krikbuzz.live.match.*;
@@ -53,6 +54,7 @@ public class BallSimulator {
     private final MatchHub matchHub;
     private final PredictionService predictionService;
     private final CommentaryService commentaryService;
+    private final InningsSummaryService inningsSummaryService;
     private final Executor scoringExecutor;
     private final AppProperties props;
 
@@ -68,6 +70,7 @@ public class BallSimulator {
                          MatchHub matchHub,
                          PredictionService predictionService,
                          CommentaryService commentaryService,
+                         InningsSummaryService inningsSummaryService,
                          @Qualifier("scoringExecutor") Executor scoringExecutor,
                          AppProperties props) {
         this.matchRepository = matchRepository;
@@ -77,6 +80,7 @@ public class BallSimulator {
         this.matchHub = matchHub;
         this.predictionService = predictionService;
         this.commentaryService = commentaryService;
+        this.inningsSummaryService = inningsSummaryService;
         this.scoringExecutor = scoringExecutor;
         this.props = props;
     }
@@ -92,7 +96,7 @@ public class BallSimulator {
                          PredictionService predictionService,
                          AppProperties props) {
         this(matchRepository, ballRepository, scoreboardService, transactionTemplate,
-                matchHub, predictionService, null, Runnable::run, props);
+                matchHub, predictionService, null, null, Runnable::run, props);
     }
 
     /**
@@ -189,6 +193,15 @@ public class BallSimulator {
             } catch (Exception ex) {
                 log.error("Failed to enqueue scoring after ball seq={} for match {}: {}",
                         seq, matchId, ex.getMessage());
+            }
+        }
+        // 4. Generate AI innings summary asynchronously when an innings ends (never blocks the ball feed).
+        if (result != null && result.inningsEnded() && stampedDto != null && inningsSummaryService != null) {
+            try {
+                inningsSummaryService.enqueue(matchId, stampedDto.gameNumber(), stampedDto.innings());
+            } catch (Exception ex) {
+                log.warn("Innings summary enqueue failed for match={} game={} innings={}: {}",
+                        matchId, stampedDto.gameNumber(), stampedDto.innings(), ex.getMessage());
             }
         }
         return stampedDto;
@@ -294,10 +307,10 @@ public class BallSimulator {
         );
         boolean sixLegalComplete = delivery.legal() && ballInOver == 6;
         boolean inningsEnded = newWickets >= 10 || newLegalBalls >= oversLimit * 6;
-        return new StepResult(BallDto.from(ball, updated, createdTs, createdTs), sixLegalComplete || inningsEnded);
+        return new StepResult(BallDto.from(ball, updated, createdTs, createdTs), sixLegalComplete || inningsEnded, inningsEnded);
     }
 
-    private record StepResult(BallDto dto, boolean overCompleted) {}
+    private record StepResult(BallDto dto, boolean overCompleted, boolean inningsEnded) {}
 
     private Delivery generateDelivery() {
         int roll = ThreadLocalRandom.current().nextInt(100);

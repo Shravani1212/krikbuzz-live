@@ -5,11 +5,13 @@ import type {
   BallDto,
   ChatMessageDto,
   ConnectionStatus,
+  InningsSummaryDto,
   LeaderboardEntry,
   MatchDto,
   Scoreboard,
   WsChatMessage,
   WsCommentaryMessage,
+  WsInningsSummaryMessage,
   WsLeaderboardMessage,
 } from '../types';
 
@@ -110,6 +112,7 @@ export function useMatchSocket(matchId: string) {
   const [balls, setBalls] = useState<BallDto[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [lastScoredOver, setLastScoredOver] = useState<LastScoredOver | null>(null);
+  const [summaries, setSummaries] = useState<InningsSummaryDto[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessageDto[]>([]);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [loading, setLoading] = useState(true);
@@ -287,6 +290,28 @@ export function useMatchSocket(matchId: string) {
             actualRuns: lb.actualRuns,
             actualBucket: lb.actualBucket,
           });
+          return;
+        }
+
+        if (payload.type === 'innings_summary') {
+          const sum = payload as WsInningsSummaryMessage;
+          setSummaries((prev) => {
+            const rest = prev.filter(
+              (s) => !(s.gameNumber === sum.gameNumber && s.innings === sum.innings)
+            );
+            return [
+              {
+                id: sum.id,
+                matchId: sum.matchId,
+                gameNumber: sum.gameNumber,
+                innings: sum.innings,
+                highlights: sum.highlights,
+                source: sum.source ?? null,
+                createdAt: sum.createdAt,
+              },
+              ...rest,
+            ];
+          });
         }
       };
 
@@ -318,11 +343,12 @@ export function useMatchSocket(matchId: string) {
 
     (async () => {
       try {
-        const [matchesRes, ballsRes, lbRes, chatRes] = await Promise.all([
+        const [matchesRes, ballsRes, lbRes, chatRes, sumRes] = await Promise.all([
           api.getMatches(),
           api.getBallsSince(matchId, 0),
           api.getLeaderboard(matchId),
           api.getChat(matchId, 50),
+          api.getSummaries(matchId).catch(() => ({ summaries: [] as InningsSummaryDto[] })),
         ]);
         if (disposedRef.current) return;
 
@@ -334,6 +360,7 @@ export function useMatchSocket(matchId: string) {
         setMatch(foundMatch);
         setLeaderboard(lbRes.leaderboard);
         setChatMessages(chatRes.messages);
+        setSummaries(sumRes.summaries);
 
         const initialBalls = mergeSortedBalls([], ballsRes.balls, pendingCommentaryRef.current);
         setBalls(initialBalls);
@@ -380,6 +407,7 @@ export function useMatchSocket(matchId: string) {
     scoreboard,
     leaderboard,
     lastScoredOver,
+    summaries,
     chatMessages,
     status,
     loading,

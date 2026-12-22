@@ -4,6 +4,7 @@ import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
 import { CricketBall, PitchGraphic } from './components/CricketAssets';
 import { HeroVideoBanner } from './components/HeroVideoBanner';
+import { InningsSummaryCard } from './components/InningsSummaryCard';
 import { LeaderboardTab } from './components/LeaderboardTab';
 import { getBallChipMeta, LiveFeed } from './components/LiveFeed';
 import { LiveTicker } from './components/LiveTicker';
@@ -65,6 +66,7 @@ export function App() {
     scoreboard,
     leaderboard,
     lastScoredOver,
+    summaries,
     chatMessages,
     status,
     loading,
@@ -284,9 +286,11 @@ export function App() {
       {/* Full-width responsive two-column grid on desktop (65% / 35%), single column on mobile */}
       <main className="w-full flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-5">
         <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          {/* LEFT / MAIN COLUMN (~65% on desktop): This Over + Tabs + Active Panel */}
+          {/* LEFT / MAIN COLUMN (~65% on desktop): This Over + Innings Summary + Tabs + Active Panel */}
           <div className="flex w-full min-w-0 flex-col gap-4">
             <ThisOverBar inningsBalls={inningsBalls} />
+
+            <InningsSummaryCard summaries={summaries} gameNumber={match?.gameNumber ?? 1} />
 
             <nav aria-label="Match sections" className="w-full min-w-0">
               <div

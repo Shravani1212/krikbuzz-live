@@ -29,4 +29,104 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
     @Transactional
     @Query("UPDATE Ball b SET b.commentary = :commentary WHERE b.matchId = :matchId AND b.seq = :seq")
     int updateCommentary(@Param("matchId") String matchId, @Param("seq") int seq, @Param("commentary") String commentary);
+
+    @Query("""
+            SELECT COUNT(b.id) AS ballCount,
+                   COALESCE(SUM(b.runsBatter + b.extras), 0) AS totalRuns,
+                   COALESCE(SUM(CASE WHEN b.wicket = true THEN 1 ELSE 0 END), 0) AS wickets,
+                   COALESCE(SUM(CASE WHEN b.legal = true THEN 1 ELSE 0 END), 0) AS legalBalls,
+                   COALESCE(SUM(CASE WHEN b.runsBatter = 4 THEN 1 ELSE 0 END), 0) AS fours,
+                   COALESCE(SUM(CASE WHEN b.runsBatter = 6 THEN 1 ELSE 0 END), 0) AS sixes,
+                   COALESCE(SUM(b.extras), 0) AS extras,
+                   COALESCE(SUM(CASE WHEN b.extraType = com.krikbuzz.live.match.ExtraType.WIDE THEN 1 ELSE 0 END), 0) AS wides,
+                   COALESCE(SUM(CASE WHEN b.extraType = com.krikbuzz.live.match.ExtraType.NO_BALL THEN 1 ELSE 0 END), 0) AS noBalls
+            FROM Ball b
+            WHERE b.matchId = :matchId
+              AND b.gameNumber = :gameNumber
+              AND b.innings = :innings
+            """)
+    InningsTotalsRow findInningsTotals(
+            @Param("matchId") String matchId,
+            @Param("gameNumber") int gameNumber,
+            @Param("innings") int innings);
+
+    @Query("""
+            SELECT b.batter AS player,
+                   COALESCE(SUM(b.runsBatter), 0) AS runs,
+                   COALESCE(SUM(CASE WHEN b.extraType <> com.krikbuzz.live.match.ExtraType.WIDE THEN 1 ELSE 0 END), 0) AS balls
+            FROM Ball b
+            WHERE b.matchId = :matchId
+              AND b.gameNumber = :gameNumber
+              AND b.innings = :innings
+            GROUP BY b.batter
+            ORDER BY COALESCE(SUM(b.runsBatter), 0) DESC, b.batter ASC
+            """)
+    List<BatterSummaryRow> findBatterSummaries(
+            @Param("matchId") String matchId,
+            @Param("gameNumber") int gameNumber,
+            @Param("innings") int innings);
+
+    @Query("""
+            SELECT b.bowler AS player,
+                   COALESCE(SUM(CASE WHEN b.wicket = true THEN 1 ELSE 0 END), 0) AS wickets,
+                   COALESCE(SUM(b.runsBatter + b.extras), 0) AS runsConceded,
+                   COALESCE(SUM(CASE WHEN b.legal = true THEN 1 ELSE 0 END), 0) AS legalBalls
+            FROM Ball b
+            WHERE b.matchId = :matchId
+              AND b.gameNumber = :gameNumber
+              AND b.innings = :innings
+            GROUP BY b.bowler
+            ORDER BY COALESCE(SUM(CASE WHEN b.wicket = true THEN 1 ELSE 0 END), 0) DESC,
+                     COALESCE(SUM(b.runsBatter + b.extras), 0) ASC,
+                     b.bowler ASC
+            """)
+    List<BowlerSummaryRow> findBowlerSummaries(
+            @Param("matchId") String matchId,
+            @Param("gameNumber") int gameNumber,
+            @Param("innings") int innings);
+
+    @Query("""
+            SELECT b.overNumber AS overNumber,
+                   COALESCE(SUM(b.runsBatter + b.extras), 0) AS runs
+            FROM Ball b
+            WHERE b.matchId = :matchId
+              AND b.gameNumber = :gameNumber
+              AND b.innings = :innings
+            GROUP BY b.overNumber
+            ORDER BY COALESCE(SUM(b.runsBatter + b.extras), 0) DESC, b.overNumber ASC
+            """)
+    List<OverSummaryRow> findOverSummaries(
+            @Param("matchId") String matchId,
+            @Param("gameNumber") int gameNumber,
+            @Param("innings") int innings);
+
+    interface InningsTotalsRow {
+        Long getBallCount();
+        Long getTotalRuns();
+        Long getWickets();
+        Long getLegalBalls();
+        Long getFours();
+        Long getSixes();
+        Long getExtras();
+        Long getWides();
+        Long getNoBalls();
+    }
+
+    interface BatterSummaryRow {
+        String getPlayer();
+        Long getRuns();
+        Long getBalls();
+    }
+
+    interface BowlerSummaryRow {
+        String getPlayer();
+        Long getWickets();
+        Long getRunsConceded();
+        Long getLegalBalls();
+    }
+
+    interface OverSummaryRow {
+        Integer getOverNumber();
+        Long getRuns();
+    }
 }

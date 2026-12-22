@@ -115,5 +115,19 @@ export interface WsLeaderboardMessage {
   leaderboard: LeaderboardEntry[];
 }
 
+export interface InningsSummaryDto {
+  id?: number;
+  matchId: string;
+  gameNumber: number;
+  innings: number;
+  highlights: string[];
+  source?: string | null;
+  createdAt: string;
+}
+
+export interface WsInningsSummaryMessage extends InningsSummaryDto {
+  type: 'innings_summary';
+}
+
 export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
 export type MatchTab = 'live' | 'predict' | 'leaderboard' | 'chat';

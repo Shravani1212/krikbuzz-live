@@ -3,6 +3,7 @@ import type {
   AuthResponse,
   BallDto,
   ChatMessageDto,
+  InningsSummaryDto,
   LeaderboardEntry,
   MatchDto,
   PredictionBucket,
@@ -128,5 +129,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ question }),
     });
+  },
+
+  getSummaries(matchId: string) {
+    return request<{ summaries: InningsSummaryDto[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/summaries`
+    );
   },
 };
