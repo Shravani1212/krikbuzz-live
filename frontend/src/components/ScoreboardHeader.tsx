@@ -88,7 +88,7 @@ export function ScoreboardHeader({
         {/* Main broadcast row */}
         <div className="px-3 pt-2.5 pb-2 md:px-5 md:pt-3 md:pb-2.5">
           {/* MOBILE (< 768px): compact single hero preserving >= 56px score numerals */}
-          <div className="md:hidden" aria-live="polite" aria-atomic="true">
+          <div className="md:hidden">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="h-4 w-1.5 shrink-0 rounded-sm bg-[#1e6bff]" aria-hidden="true" />
@@ -125,7 +125,7 @@ export function ScoreboardHeader({
                 </span>
               )}
               {currentInnings === 2 && scoreboard.requiredRunRate !== null && (
-                <span className="rounded bg-[#e11d8f] px-2 py-0.5 text-white">
+                <span className="rounded bg-[#cf157f] px-2 py-0.5 text-white">
                   RRR {scoreboard.requiredRunRate.toFixed(2)}
                 </span>
               )}
@@ -150,7 +150,7 @@ export function ScoreboardHeader({
               </div>
 
               {/* Central skewed score panel with pulsing lime LIVE pill */}
-              <div className="flex flex-col items-center justify-center" aria-live="polite" aria-atomic="true">
+              <div className="flex flex-col items-center justify-center">
                 <div className="kb-skew relative rounded-xl border-2 border-[#b8f32b] bg-[#0a0f1f] px-6 py-1.5 shadow-card lg:px-8">
                   <div className="kb-unskew flex flex-col items-center">
                     <div className="mb-0.5 flex items-center gap-2">
@@ -198,7 +198,7 @@ export function ScoreboardHeader({
                 </span>
               )}
               {currentInnings === 2 && scoreboard.requiredRunRate !== null && (
-                <span className="rounded-md bg-[#e11d8f] px-2.5 py-1 text-white">
+                <span className="rounded-md bg-[#cf157f] px-2.5 py-1 text-white">
                   RRR <strong className="kb-display text-sm">{scoreboard.requiredRunRate.toFixed(2)}</strong>
                 </span>
               )}
@@ -245,7 +245,14 @@ export function ScoreboardHeader({
                       : `${scoreboard.runRate.toFixed(2)} / ov`}
                   </span>
                 </div>
-                <div className="relative h-3 w-full overflow-hidden rounded-full bg-[var(--track-bg)]">
+                <div
+                  className="relative h-3 w-full overflow-hidden rounded-full bg-[var(--track-bg)]"
+                  role="progressbar"
+                  aria-label="Current run rate relative to scale"
+                  aria-valuenow={crrWidthPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
                   <div
                     className="kb-bar-rate relative h-full rounded-full transition-all duration-300"
                     style={{ width: `${crrWidthPct}%` }}

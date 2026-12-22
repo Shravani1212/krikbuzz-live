@@ -26,13 +26,17 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
   const [messages, setMessages] = useState<AskMessage[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        toggleBtnRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -230,11 +234,12 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
       )}
 
       <button
+        ref={toggleBtnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="ask-chatbot-panel"
-        aria-label={open ? 'Close Ask the Match chatbot' : 'Open Ask the Match chatbot'}
+        aria-label={open ? 'Close Ask the Match chatbot' : 'Ask AI — open Ask the Match chatbot'}
         className={`kb-btn-primary fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold shadow-card sm:bottom-6 sm:right-6 ${
           open ? '' : 'kb-float'
         }`}

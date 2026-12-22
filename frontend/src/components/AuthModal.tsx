@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from './ThemeToggle';
@@ -16,13 +16,42 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const container = dialogRef.current;
+    const firstInput = container?.querySelector<HTMLElement>('input, button');
+    firstInput?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && container) {
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus();
+    };
   }, [onClose]);
 
   const validate = (): string | null => {
@@ -78,7 +107,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
       aria-modal="true"
       aria-labelledby="auth-dialog-title"
     >
-      <div className="kb-card kb-modal-in w-full max-w-md rounded-panel p-6 sm:p-7">
+      <div ref={dialogRef} className="kb-card kb-modal-in w-full max-w-md rounded-panel p-6 sm:p-7">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex rounded-xl border border-line bg-cardSubtle p-1" role="group" aria-label="Auth mode">
             <button

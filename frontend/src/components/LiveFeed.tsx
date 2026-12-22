@@ -94,7 +94,6 @@ export function LiveFeed({
   loading,
   error,
   latestLiveSeq,
-  latestCommentary,
   onRetry,
 }: LiveFeedProps) {
   const [hidden, setHidden] = useState(() =>
@@ -119,7 +118,8 @@ export function LiveFeed({
     );
   }
 
-  const ordered = [...gameBalls].reverse();
+  const ordered = [...gameBalls].slice(-50).reverse();
+  const hiddenCount = Math.max(0, gameBalls.length - 50);
   const overTotals = new Map<string, { runs: number; wickets: number }>();
   for (const b of gameBalls) {
     const key = `${b.innings}-${b.over}`;
@@ -132,10 +132,6 @@ export function LiveFeed({
 
   return (
     <div className="w-full min-w-0 space-y-3">
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {latestCommentary}
-      </div>
-
       <ol className="w-full space-y-2.5" aria-label="Ball-by-ball commentary feed">
         {ordered.map((ball, idx) => {
           const chip = getBallChipMeta(ball);
@@ -248,6 +244,11 @@ export function LiveFeed({
           );
         })}
       </ol>
+      {hiddenCount > 0 && (
+        <p className="text-center text-xs font-medium text-muted">
+          Showing latest 50 of {gameBalls.length} deliveries for performance.
+        </p>
+      )}
     </div>
   );
 }

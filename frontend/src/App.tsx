@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { AskChatbotWidget } from './components/AskChatbotWidget';
 import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
@@ -38,6 +38,8 @@ export function App() {
   const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(null);
   const [showMobilePitch, setShowMobilePitch] = useState(false);
   const [sfxEnabled, setSfxEnabled] = useState<boolean>(() => loadSfxEnabled());
+  const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
+  const lastAnnouncedAtRef = useRef<number>(0);
   const [hidden, setHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
@@ -132,8 +134,42 @@ export function App() {
     }
   };
 
+  // Single throttled screen-reader announcement (at most every 6s, or immediately on 4/6/W)
+  useEffect(() => {
+    if (latestLiveSeq === null) return;
+    const ball = balls.find((b) => b.seq === latestLiveSeq);
+    if (!ball) return;
+    const isMajor = ball.wicket || ball.runsBatter === 4 || ball.runsBatter === 6;
+    const now = Date.now();
+    if (!isMajor && now - lastAnnouncedAtRef.current < 6000) {
+      return;
+    }
+    lastAnnouncedAtRef.current = now;
+    const eventText = ball.wicket
+      ? `Wicket! ${ball.batter} out.`
+      : ball.runsBatter === 6
+        ? `Six runs by ${ball.batter}.`
+        : ball.runsBatter === 4
+          ? `Four runs by ${ball.batter}.`
+          : '';
+    const commText = ball.commentary ? ` ${ball.commentary}` : '';
+    setLiveAnnouncement(
+      `${eventText} Score ${scoreboard.runs} for ${scoreboard.wickets} in ${scoreboard.overs} overs.${commText}`.trim()
+    );
+  }, [latestLiveSeq, balls, scoreboard.runs, scoreboard.wickets, scoreboard.overs]);
+
   return (
     <div className="kb-theme-transition relative flex min-h-screen w-full flex-col text-fg">
+      <a
+        href="#main-content"
+        className="sr-only fixed left-3 top-3 z-50 rounded-lg bg-[#b8f32b] px-3 py-2 text-sm font-extrabold text-[#0a0f1f] shadow-card focus:not-sr-only"
+      >
+        Skip to live feed
+      </a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+
       {/* Low-opacity decorative bat/ball & stumps SVGs in two corners (hidden on mobile) */}
       <img
         src="/images/bat.svg"
@@ -194,7 +230,7 @@ export function App() {
               type="button"
               onClick={toggleSfx}
               aria-pressed={sfxEnabled}
-              aria-label={`Moment sound effects ${sfxEnabled ? 'on' : 'off'}`}
+              aria-label={`SFX ${sfxEnabled ? 'On' : 'Off'} — toggle moment sound effects`}
               title={sfxEnabled ? 'Mute moment sounds' : 'Enable moment sounds'}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-fg shadow-soft transition hover:border-primaryFrom hover:bg-cardSubtle sm:px-3"
             >
@@ -284,7 +320,7 @@ export function App() {
       <LiveTicker balls={inningsBalls} latestLiveSeq={latestLiveSeq} />
 
       {/* Full-width responsive two-column grid on desktop (65% / 35%), single column on mobile */}
-      <main className="w-full flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-5">
+      <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-5">
         <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
           {/* LEFT / MAIN COLUMN (~65% on desktop): This Over + Innings Summary + Tabs + Active Panel */}
           <div className="flex w-full min-w-0 flex-col gap-4">
