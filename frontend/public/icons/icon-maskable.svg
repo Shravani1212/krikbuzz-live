@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Krikbuzz Live maskable icon">
+  <defs>
+    <radialGradient id="mbg" cx="28%" cy="22%" r="85%">
+      <stop offset="0" stop-color="#1E6BFF"/>
+      <stop offset="0.52" stop-color="#111A33"/>
+      <stop offset="1" stop-color="#0A0F1F"/>
+    </radialGradient>
+    <radialGradient id="mball" cx="34%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#FF6B6B"/>
+      <stop offset="0.55" stop-color="#E11D2D"/>
+      <stop offset="1" stop-color="#7F0F19"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#mbg)"/>
+  <circle cx="256" cy="240" r="142" fill="none" stroke="#B8F32B" stroke-width="10"/>
+  <circle cx="256" cy="240" r="102" fill="url(#mball)"/>
+  <path d="M190 174 C 240 212, 240 268, 190 306" fill="none" stroke="#FFF4E6" stroke-width="7" stroke-linecap="round" stroke-dasharray="12 9"/>
+  <path d="M322 174 C 272 212, 272 268, 322 306" fill="none" stroke="#FFF4E6" stroke-width="7" stroke-linecap="round" stroke-dasharray="12 9"/>
+  <ellipse cx="222" cy="190" rx="30" ry="16" fill="#FFFFFF" opacity="0.22" transform="rotate(-30 222 190)"/>
+</svg>

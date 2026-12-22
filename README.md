@@ -357,8 +357,16 @@ Override target with `node loadtest.js wss://<your-host>/ws?matchId=demo`.
 ## What I'd Do Next
 
 - **Redis Pub/Sub + multi-instance WS hub (G1)** so the live feed scales horizontally across multiple nodes with a shared replay ring buffer.
-- **AI innings summary (G2)** generating 3 grounded highlights when an innings concludes (computed from SQL stats with the same grounding validator).
-- **Web Push wicket alerts & offline scorecard PWA** (service worker caching static assets + last known scorecard).
+- **Web Push wicket alerts** using the existing service worker.
 - **Voice "Ask the Match"** using browser speech recognition feeding the existing `/ask` endpoint.
 - **Database retention / partitioning** for `balls` (e.g., archive completed `game_number` rows on `demo` so `GET /balls?since=0` stays tiny over long uptimes).
 - **Admin endpoint audit & metrics** (Micrometer/Prometheus counters for `ws_connected_clients`, `broadcast_ms`, `commentary_path`, `ask_path`, and `gemini_rate_limit_hits`).
+
+## PWA & Offline Scorecard
+
+Built with `vite-plugin-pwa` (Workbox service worker, `registerType: 'autoUpdate'`), SVG manifest icons (`frontend/public/icons/icon.svg` and `icon-maskable.svg`), and a token-free offline snapshot (`krikbuzz_offline_snapshot_v1` in `localStorage`).
+
+- **App shell precache:** JS, CSS, HTML, SVG, and compressed images (large hero `.mp4` excluded).
+- **Runtime caching (strictly public GETs):** `NetworkFirst` (4s timeout) for `/api/matches` and `/api/matches/:id/balls` only when no `Authorization` header is present. **Never** caches auth tokens, `/api/auth/**`, or any API write (`POST`/`PUT`/`PATCH`/`DELETE`).
+- **Offline fallback:** Displays the last cached match metadata and latest 50 balls with the banner **`Offline, showing last update at HH:mm`** and a `Retry` button.
+- **Test offline in Chrome DevTools:** Build and preview (`cd frontend; npm run build; npm run preview` — on Node 18, set `$env:NODE_OPTIONS = "--experimental-global-webcrypto"` for Workbox's build step), load once while online so the service worker activates, then open DevTools → **Application → Service Workers** (check **Offline**) or **Network → Offline** and reload to confirm the cached scorecard renders with the offline timestamp banner.

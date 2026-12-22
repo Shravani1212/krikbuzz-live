@@ -75,6 +75,7 @@ export function App() {
     error,
     latestLiveSeq,
     latestCommentary,
+    lastUpdatedAt,
     retry,
     refreshLeaderboard,
     appendChatMessage,
@@ -313,6 +314,7 @@ export function App() {
         inningsBalls={inningsBalls}
         scoreboard={scoreboard}
         status={status}
+        lastUpdatedAt={lastUpdatedAt}
         onRetry={retry}
       />
 

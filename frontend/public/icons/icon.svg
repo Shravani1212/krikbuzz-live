@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Krikbuzz Live icon">
+  <defs>
+    <radialGradient id="bg" cx="25%" cy="18%" r="85%">
+      <stop offset="0" stop-color="#1E6BFF"/>
+      <stop offset="0.48" stop-color="#111A33"/>
+      <stop offset="1" stop-color="#0A0F1F"/>
+    </radialGradient>
+    <radialGradient id="ball" cx="34%" cy="28%" r="78%">
+      <stop offset="0" stop-color="#FF6B6B"/>
+      <stop offset="0.55" stop-color="#E11D2D"/>
+      <stop offset="1" stop-color="#7F0F19"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#B8F32B" stroke-width="12" stroke-opacity="0.9"/>
+  <circle cx="256" cy="256" r="134" fill="url(#ball)"/>
+  <path d="M168 168 C 234 220, 234 292, 168 344" fill="none" stroke="#FFF4E6" stroke-width="8" stroke-linecap="round" stroke-dasharray="14 10"/>
+  <path d="M344 168 C 278 220, 278 292, 344 344" fill="none" stroke="#FFF4E6" stroke-width="8" stroke-linecap="round" stroke-dasharray="14 10"/>
+  <ellipse cx="210" cy="188" rx="42" ry="22" fill="#FFFFFF" opacity="0.22" transform="rotate(-30 210 188)"/>
+  <rect x="176" y="396" width="160" height="44" rx="10" fill="#B8F32B" transform="skewX(-8)"/>
+  <text x="256" y="427" text-anchor="middle" fill="#0A0F1F" font-size="28" font-weight="900" font-family="Arial Black, sans-serif" letter-spacing="2">LIVE</text>
+</svg>

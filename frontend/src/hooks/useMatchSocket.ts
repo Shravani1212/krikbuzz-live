@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { WS_URL } from '../config';
+import { loadOfflineSnapshot, saveOfflineSnapshot } from '../utils/offlineSnapshot';
 import type {
   BallDto,
   ChatMessageDto,
@@ -119,9 +120,11 @@ export function useMatchSocket(matchId: string) {
   const [error, setError] = useState<string | null>(null);
   const [latestLiveSeq, setLatestLiveSeq] = useState<number | null>(null);
   const [latestCommentary, setLatestCommentary] = useState<string>('');
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const lastSeqRef = useRef<number>(0);
+  const matchRef = useRef<MatchDto | null>(null);
   const pendingCommentaryRef = useRef<Map<number, string>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -229,11 +232,18 @@ export function useMatchSocket(matchId: string) {
           }
           lastSeqRef.current = ball.seq;
           setLatestLiveSeq(ball.seq);
-          setBalls((prev) => mergeSortedBalls(prev, [ball], pendingCommentaryRef.current));
+          setBalls((prev) => {
+            const merged = mergeSortedBalls(prev, [ball], pendingCommentaryRef.current);
+            if (matchRef.current) {
+              const savedAt = saveOfflineSnapshot(matchId, matchRef.current, merged);
+              setLastUpdatedAt(savedAt);
+            }
+            return merged;
+          });
           setMatch((prev) => {
             if (!prev) return prev;
             const legalCount = ball.scoreboard?.legalBalls ?? prev.scoreboard.legalBalls;
-            return {
+            const updated: MatchDto = {
               ...prev,
               gameNumber: ball.gameNumber,
               currentInnings: ball.innings,
@@ -241,6 +251,8 @@ export function useMatchSocket(matchId: string) {
               lastSeq: ball.seq,
               scoreboard: ball.scoreboard ?? prev.scoreboard,
             };
+            matchRef.current = updated;
+            return updated;
           });
           if (ball.commentary) {
             setLatestCommentary(ball.commentary);
@@ -358,12 +370,15 @@ export function useMatchSocket(matchId: string) {
         }
 
         setMatch(foundMatch);
+        matchRef.current = foundMatch;
         setLeaderboard(lbRes.leaderboard);
         setChatMessages(chatRes.messages);
         setSummaries(sumRes.summaries);
 
         const initialBalls = mergeSortedBalls([], ballsRes.balls, pendingCommentaryRef.current);
         setBalls(initialBalls);
+        const savedAt = saveOfflineSnapshot(matchId, foundMatch, initialBalls);
+        setLastUpdatedAt(savedAt);
         const maxBallSeq = initialBalls.length > 0 ? initialBalls[initialBalls.length - 1].seq : 0;
         lastSeqRef.current = maxBallSeq;
         const lastWithComm = [...initialBalls].reverse().find((b) => b.commentary);
@@ -375,9 +390,20 @@ export function useMatchSocket(matchId: string) {
         connectWs();
       } catch (err) {
         if (disposedRef.current) return;
+        const snapshot = loadOfflineSnapshot(matchId);
+        if (snapshot) {
+          setMatch(snapshot.match);
+          matchRef.current = snapshot.match;
+          setBalls(snapshot.balls);
+          setLastUpdatedAt(snapshot.savedAt);
+          lastSeqRef.current =
+            snapshot.balls.length > 0 ? snapshot.balls[snapshot.balls.length - 1].seq : 0;
+          setError(null);
+        } else {
+          setError(err instanceof Error ? err.message : 'Failed to load match data.');
+        }
         setLoading(false);
-        setStatus(navigator.onLine ? 'offline' : 'offline');
-        setError(err instanceof Error ? err.message : 'Failed to load match data.');
+        setStatus('offline');
       }
     })();
 
@@ -414,6 +440,7 @@ export function useMatchSocket(matchId: string) {
     error,
     latestLiveSeq,
     latestCommentary,
+    lastUpdatedAt,
     retry,
     refreshLeaderboard,
     appendChatMessage,

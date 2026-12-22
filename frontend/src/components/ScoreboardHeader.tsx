@@ -1,6 +1,7 @@
 import type { DerivedScoreboard } from '../hooks/useMatchSocket';
 import type { BallDto, ConnectionStatus, MatchDto } from '../types';
 import { computeActiveBatters, computeCurrentBowlerFigures } from '../utils/matchStats';
+import { formatOfflineTime } from '../utils/offlineSnapshot';
 import { Bat, CricketBall, TeamCrest } from './CricketAssets';
 import { ConnectionPill } from './StatusStates';
 
@@ -9,6 +10,7 @@ interface ScoreboardHeaderProps {
   inningsBalls: BallDto[];
   scoreboard: DerivedScoreboard;
   status: ConnectionStatus;
+  lastUpdatedAt: number | null;
   onRetry: () => void;
 }
 
@@ -17,6 +19,7 @@ export function ScoreboardHeader({
   inningsBalls,
   scoreboard,
   status,
+  lastUpdatedAt,
   onRetry,
 }: ScoreboardHeaderProps) {
   const currentInnings = match?.currentInnings ?? 1;
@@ -64,7 +67,9 @@ export function ScoreboardHeader({
         >
           <span className="truncate">
             {status === 'offline'
-              ? 'You are offline. Waiting for connection...'
+              ? lastUpdatedAt
+                ? `Offline, showing last update at ${formatOfflineTime(lastUpdatedAt)}`
+                : 'You are offline. Waiting for connection...'
               : 'Reconnecting to live feed...'}
           </span>
           <button
