@@ -9,11 +9,20 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+/**
+ * Idempotent, authoritative admin seeder.
+ * On every startup:
+ * - Ensures the configured ADMIN_EMAIL exists with role=admin and BCrypt hash matching ADMIN_PASSWORD.
+ * - Demotes any previously seeded admin whose email differs from ADMIN_EMAIL to role=fan.
+ * - Never logs admin emails or passwords.
+ */
 @Component
 public class AdminSeeder implements ApplicationRunner {
 
@@ -32,34 +41,57 @@ public class AdminSeeder implements ApplicationRunner {
     }
 
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
         AppProperties.Security security = props.security();
-        if (security.adminEmail() == null || security.adminEmail().isBlank()
+        if (security == null
+                || security.adminEmail() == null || security.adminEmail().isBlank()
                 || security.adminPassword() == null || security.adminPassword().isBlank()) {
             return;
         }
-        String email = security.adminEmail().trim().toLowerCase(Locale.ROOT);
-        userRepository.findByEmailIgnoreCase(email).ifPresentOrElse(existing -> {
-            if (existing.getRole() == Role.ADMIN
-                    && !passwordEncoder.matches(security.adminPassword(), existing.getPasswordHash())) {
-                existing.setPasswordHash(passwordEncoder.encode(security.adminPassword()));
+
+        String targetEmail = security.adminEmail().trim().toLowerCase(Locale.ROOT);
+        String rawPassword = security.adminPassword();
+
+        // Demote any previous admin account if ADMIN_EMAIL changed.
+        List<User> existingAdmins = userRepository.findByRole(Role.ADMIN);
+        int demoted = 0;
+        for (User admin : existingAdmins) {
+            if (admin.getEmail() == null || !admin.getEmail().trim().toLowerCase(Locale.ROOT).equals(targetEmail)) {
+                admin.setRole(Role.FAN);
+                userRepository.save(admin);
+                demoted++;
+            }
+        }
+        if (demoted > 0) {
+            log.info("Demoted {} previous admin account(s) to fan after ADMIN_EMAIL change", demoted);
+        }
+
+        userRepository.findByEmailIgnoreCase(targetEmail).ifPresentOrElse(existing -> {
+            boolean changed = false;
+            if (existing.getRole() != Role.ADMIN) {
+                existing.setRole(Role.ADMIN);
+                changed = true;
+            }
+            if (!passwordEncoder.matches(rawPassword, existing.getPasswordHash())) {
+                existing.setPasswordHash(passwordEncoder.encode(rawPassword));
+                changed = true;
+            }
+            if (changed) {
                 userRepository.save(existing);
-                log.info("Synced password for configured admin user {}", email);
-            } else if (existing.getRole() != Role.ADMIN) {
-                log.warn("Configured admin email {} already exists with role {}; not overwriting",
-                        email, existing.getRole());
+                log.info("Synchronized configured admin account");
             }
         }, () -> {
             User admin = new User(
                     UUID.randomUUID(),
-                    email,
-                    passwordEncoder.encode(security.adminPassword()),
+                    targetEmail,
+                    passwordEncoder.encode(rawPassword),
                     "Admin",
                     Role.ADMIN,
                     Instant.now()
             );
             userRepository.save(admin);
-            log.info("Seeded admin user {}", email);
+            log.info("Created configured admin account");
         });
     }
 }
