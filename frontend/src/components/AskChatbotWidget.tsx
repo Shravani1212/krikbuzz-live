@@ -108,7 +108,10 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                toggleBtnRef.current?.focus();
+              }}
               aria-label="Close Ask chatbot"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0a0f1f]/12 text-sm font-bold text-[#0a0f1f] transition hover:bg-[#0a0f1f]/20"
             >

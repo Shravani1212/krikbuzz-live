@@ -56,15 +56,15 @@ export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
             'radial-gradient(ellipse 50% 90% at 15% 0%, rgba(30,107,255,0.45), transparent 65%), radial-gradient(ellipse 45% 90% at 85% 0%, rgba(184,243,43,0.28), transparent 65%), linear-gradient(110deg, #070d1d 0%, #0f1b38 55%, #070d1d 100%)',
         }}
       >
-        {!videoFailed && (
+        {!videoFailed && !reducedMotion && (
           <video
             ref={videoRef}
             src="/videos/hero-stadium.mp4"
-            autoPlay={!reducedMotion}
+            autoPlay
             loop
             muted
             playsInline
-            preload="metadata"
+            preload="none"
             onError={() => setVideoFailed(true)}
             aria-label="Krikbuzz Live stadium atmosphere"
             className="h-full w-full select-none object-cover object-center opacity-55"

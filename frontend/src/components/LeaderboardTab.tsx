@@ -24,7 +24,7 @@ const ACCENT_RAMP = [
 ];
 
 function getMedal(rank: number): { label: string; style: string } | null {
-  if (rank === 1) return { label: '1', style: 'bg-[#d97706] text-white shadow-soft' };
+  if (rank === 1) return { label: '1', style: 'bg-[#ffc21a] text-[#0a0f1f] shadow-soft' };
   if (rank === 2) return { label: '2', style: 'bg-[#64748b] text-white shadow-soft' };
   if (rank === 3) return { label: '3', style: 'bg-[#92400e] text-white shadow-soft' };
   return null;

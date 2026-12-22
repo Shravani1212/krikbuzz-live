@@ -117,6 +117,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
           <div className="inline-flex rounded-xl border border-line bg-cardSubtle p-1" role="group" aria-label="Auth mode">
             <button
               type="button"
+              aria-pressed={mode === 'login'}
               onClick={() => {
                 setError(null);
                 onModeChange('login');
@@ -129,6 +130,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
             </button>
             <button
               type="button"
+              aria-pressed={mode === 'signup'}
               onClick={() => {
                 setError(null);
                 onModeChange('signup');

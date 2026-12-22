@@ -9,6 +9,8 @@ interface PredictTabProps {
   match: MatchDto | null;
   balls: BallDto[];
   lastScoredOver: LastScoredOver | null;
+  loadError: string | null;
+  onRetryMatch: () => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
   onLeaderboardRefresh: () => void;
 }
@@ -47,6 +49,8 @@ export function PredictTab({
   match,
   balls,
   lastScoredOver,
+  loadError,
+  onRetryMatch,
   onOpenAuth,
   onLeaderboardRefresh,
 }: PredictTabProps) {
@@ -165,7 +169,12 @@ export function PredictTab({
     }
   };
 
-  if (!match) return <LoadingSkeleton rows={3} />;
+  if (!match) {
+    if (loadError) {
+      return <ErrorState message={loadError} onRetry={onRetryMatch} />;
+    }
+    return <LoadingSkeleton rows={3} />;
+  }
 
   return (
     <div className="space-y-5">
@@ -312,7 +321,7 @@ export function PredictTab({
                 p.outcome === 'EXACT'
                   ? 'bg-[var(--accent-green-strong)] text-white'
                   : p.outcome === 'ADJACENT'
-                    ? 'bg-[var(--accent-amber)] text-white'
+                    ? 'bg-[#ffc21a] text-[#0a0f1f]'
                     : p.outcome === 'MISS'
                       ? 'bg-[var(--accent-red-soft)] text-[var(--accent-red-text)] border border-[var(--accent-red)]/30'
                       : 'bg-cardSubtle text-muted border border-line';

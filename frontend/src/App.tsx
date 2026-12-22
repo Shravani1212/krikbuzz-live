@@ -384,6 +384,8 @@ export function App() {
                   match={match}
                   balls={balls}
                   lastScoredOver={lastScoredOver}
+                  loadError={error}
+                  onRetryMatch={retry}
                   onOpenAuth={(m) => setAuthModal(m)}
                   onLeaderboardRefresh={refreshLeaderboard}
                 />
