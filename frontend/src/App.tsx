@@ -18,6 +18,7 @@ import { ThisOverBar } from './components/ThisOverBar';
 import { DEFAULT_MATCH_ID } from './config';
 import { useAuth } from './context/AuthContext';
 import { useMatchSocket } from './hooks/useMatchSocket';
+import { useWicketAlerts } from './hooks/useWicketAlerts';
 import type { MatchTab } from './types';
 import {
   bindAudioUnlock,
@@ -82,6 +83,18 @@ export function App() {
   } = useMatchSocket(DEFAULT_MATCH_ID);
 
   const currentInnings = match?.currentInnings ?? 1;
+  const battingTeamName =
+    currentInnings === 1
+      ? (match?.teamA ?? 'Royal Hawks')
+      : (match?.teamB ?? 'Storm Riders');
+  const wicketAlerts = useWicketAlerts({
+    balls,
+    latestLiveSeq,
+    battingTeam: battingTeamName,
+    runs: scoreboard.runs,
+    wickets: scoreboard.wickets,
+    overs: scoreboard.overs,
+  });
   const inningsBalls = useMemo(
     () => balls.filter((b) => b.innings === currentInnings),
     [balls, currentInnings]
@@ -227,6 +240,41 @@ export function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {wicketAlerts.supported && (
+              <button
+                type="button"
+                onClick={() => void wicketAlerts.toggle()}
+                aria-pressed={wicketAlerts.enabled}
+                aria-label={`Alerts ${wicketAlerts.enabled ? 'On' : 'Off'} — toggle live wicket notifications`}
+                title={wicketAlerts.enabled ? 'Disable wicket alerts' : 'Enable wicket alerts'}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold shadow-soft transition sm:px-3 ${
+                  wicketAlerts.enabled
+                    ? 'border-[#b8f32b] bg-[#b8f32b] text-[#0a0f1f]'
+                    : 'border-line bg-card text-fg hover:border-primaryFrom hover:bg-cardSubtle'
+                }`}
+              >
+                <svg
+                  className="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  {!wicketAlerts.enabled && <line x1="2" y1="2" x2="22" y2="22" />}
+                </svg>
+                <span className="hidden md:inline">
+                  {wicketAlerts.enabled ? 'Alerts On' : 'Alerts'}
+                </span>
+                <span className="sr-only md:hidden">
+                  {wicketAlerts.enabled ? 'Alerts On' : 'Alerts'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleSfx}
@@ -303,6 +351,22 @@ export function App() {
             )}
           </div>
         </div>
+        {wicketAlerts.notice && (
+          <div
+            role="status"
+            className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-3.5 py-1.5 text-xs font-semibold text-fg shadow-soft"
+          >
+            <span>{wicketAlerts.notice}</span>
+            <button
+              type="button"
+              onClick={wicketAlerts.dismissNotice}
+              aria-label="Dismiss notification status"
+              className="shrink-0 rounded px-1.5 py-0.5 text-muted hover:text-fg"
+            >
+              ✕
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Featured home page stadium video banner */}

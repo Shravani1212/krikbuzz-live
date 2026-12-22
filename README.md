@@ -71,6 +71,7 @@ A real-time cricket match centre built for mobile and desktop fans: ball-by-ball
 - **Backend:** Java 21, Spring Boot 3.3.5 (Web, Security, Data JPA, Validation, WebSocket), Flyway, PostgreSQL, HikariCP, JJWT, BCrypt, Java 21 virtual threads (`wsSendExecutor`), Tomcat gzip response compression.
 - **Frontend:** React `18.3.1`, Vite `5.4.11`, TypeScript `5.6.3`, Tailwind CSS `3.4.15`, `vite-plugin-pwa` `0.21.2` (Workbox service worker), native WebSocket (`useMatchSocket`), Barlow Condensed & Barlow typography, inline SVG assets (`PlayerAvatar`, `TeamCrest`, `PitchGraphic`), synthesized Web Audio API sound effects.
 - **AI:** Google Gemini REST API (`gemini-2.0-flash` default; override via `GEMINI_MODEL`) with a shared priority token bucket (`GeminiRateLimiter`) and deterministic local fallbacks for commentary, innings summaries, moderation, and Ask routing.
+- **PWA, Wicket Alerts & Voice Ask:** `vite-plugin-pwa` offline scorecard, opt-in browser/SW wicket notifications (`useWicketAlerts`), and Web Speech API voice input + answer read-aloud inside `AskChatbotWidget`.
 - **Testing & Tooling:** JUnit 5 / Mockito / Spring MockMvc (**84** backend tests across 20 test classes), `esbuild` + Node unit tests for frontend stats, `scripts/loadtest.js` (50-client WS load test), `scripts/contract-tests/run.js` (live contract suite), Docker (`backend/Dockerfile`).
 
 ---
@@ -420,6 +421,8 @@ Built with `vite-plugin-pwa` (Workbox service worker, `registerType: 'autoUpdate
 - **Runtime caching (strictly public GETs):** `NetworkFirst` (4s timeout) for `/api/matches` and `/api/matches/:id/balls` only when no `Authorization` header is present. **Never** caches auth tokens, `/api/auth/**`, or any API write (`POST`/`PUT`/`PATCH`/`DELETE`).
 - **Offline fallback:** Displays the last cached match metadata and latest 50 balls with the banner **`Offline, showing last update at HH:mm`** and a `Retry` button.
 - **Test offline in Chrome DevTools:** Run `cd frontend; npm run build; npm run preview`, load once while online so the service worker activates, then open DevTools → **Application → Service Workers** (check **Offline**) or **Network → Offline** and reload to confirm the cached scorecard renders with the offline timestamp banner.
+- **Wicket Alerts (`useWicketAlerts`):** Opt-in bell toggle in the header requests Notification permission and triggers a service-worker notification (`registration.showNotification` with `Notification` fallback) strictly for **new live wickets** (never replayed history), deduped by `wicket-<matchId>-<seq>`. *(Client-side while the app/PWA tab is open; no VAPID background push server is required.)*
+- **Voice "Ask the Match" (`AskChatbotWidget`):** Microphone button powered by the browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) transcribes speech, auto-submits into the existing grounded `/ask` pipeline (same SQL validation and refusals), and includes a **Listen** button (`speechSynthesis`) on answers. Hidden automatically on unsupported browsers.
 
 ---
 
@@ -428,7 +431,6 @@ Built with `vite-plugin-pwa` (Workbox service worker, `registerType: 'autoUpdate
 - **Redis Pub/Sub + multi-instance WS hub** so the live feed scales horizontally across multiple nodes with a shared replay ring buffer.
 - **Gemini `429` circuit-breaker cooldown** in `CommentaryService` so quota hits back off quietly to templates instead of retrying every 2 seconds.
 - **Re-encode `hero-stadium.mp4`** (currently `4.63 MB`, lazy-loaded via `preload="none"`) down below ~500 KB or replace it with a pure CSS animation.
-- **Web Push wicket alerts** using the existing service worker.
-- **Voice "Ask the Match"** using browser speech recognition feeding `/ask`.
+- **VAPID server-side Web Push** to deliver wicket alerts even when every app tab is closed.
 - **PostgreSQL partitioning / archival** for multi-month `balls` storage if `BALL_RETENTION_KEEP_GAMES` stays at `0`.
 - **Micrometer/Prometheus metrics** for `ws_connected_clients`, `broadcast_ms`, `commentary_path`, `ask_path`, and `gemini_rate_limit_hits`.
