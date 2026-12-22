@@ -17,16 +17,21 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
     const container = dialogRef.current;
-    const firstInput = container?.querySelector<HTMLElement>('input, button');
+    const firstInput = container?.querySelector<HTMLElement>('input');
     firstInput?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === 'Tab' && container) {
@@ -52,7 +57,7 @@ export function AuthModal({ mode, onModeChange, onClose }: AuthModalProps) {
       window.removeEventListener('keydown', onKeyDown);
       previousFocus?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const validate = (): string | null => {
     if (mode === 'signup' && name.trim().length < 1) {
