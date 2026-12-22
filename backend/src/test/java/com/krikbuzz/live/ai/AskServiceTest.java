@@ -119,8 +119,8 @@ class AskServiceTest {
                 new PhrasingCase("How many overs bowled?", "overs_bowled", "1.3 overs"),
                 new PhrasingCase("Which was the most expensive over?", "highest_over", "Over 1"),
                 new PhrasingCase("How many dot balls?", "dot_balls", "2 dot ball"),
-                new PhrasingCase("What is the target?", "target_and_required_rate", "No target is set yet"),
-                new PhrasingCase("What is the required run rate?", "target_and_required_rate", "No target is set yet")
+                new PhrasingCase("What is the target?", "target_and_required_rate", "second innings"),
+                new PhrasingCase("What is the required run rate?", "target_and_required_rate", "second innings")
         );
 
         System.out.println("=== Ask Routing Report (keyword-router fallback) ===");

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.live.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -25,15 +26,24 @@ public class GeminiClient {
     private final ObjectMapper objectMapper;
     private final String apiKey;
     private final String model;
+    private final String baseUrl;
 
+    @Autowired
     public GeminiClient(ObjectMapper objectMapper, AppProperties props) {
+        this(
+                objectMapper,
+                props.gemini() != null && props.gemini().apiKey() != null ? props.gemini().apiKey().trim() : "",
+                props.gemini() != null && props.gemini().model() != null && !props.gemini().model().isBlank()
+                        ? props.gemini().model().trim() : "gemini-2.0-flash",
+                BASE_URL
+        );
+    }
+
+    GeminiClient(ObjectMapper objectMapper, String apiKey, String model, String baseUrl) {
         this.objectMapper = objectMapper;
-        this.apiKey = props.gemini() != null && props.gemini().apiKey() != null
-                ? props.gemini().apiKey().trim()
-                : "";
-        this.model = props.gemini() != null && props.gemini().model() != null && !props.gemini().model().isBlank()
-                ? props.gemini().model().trim()
-                : "gemini-2.0-flash";
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.model = model == null || model.isBlank() ? "gemini-2.0-flash" : model.trim();
+        this.baseUrl = baseUrl == null || baseUrl.isBlank() ? BASE_URL : baseUrl;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
                 .build();
@@ -76,7 +86,7 @@ public class GeminiClient {
                 "generationConfig", genConfig
         );
         String body = objectMapper.writeValueAsString(payload);
-        URI uri = URI.create(BASE_URL + model + ":generateContent");
+        URI uri = URI.create(baseUrl + model + ":generateContent");
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(timeout)
                 .header("Content-Type", "application/json")

@@ -567,7 +567,7 @@ public class AskService {
             }
             case "target_and_required_rate" -> {
                 if (innings < 2) {
-                    String ans = String.format("No target is set yet because Innings %d is still in progress.", innings);
+                    String ans = "Target and required run rate apply only in the second innings, once the first innings is complete.";
                     yield ToolResult.simple(ans, Map.of("innings", innings, "targetSet", false), baseNums, baseNames);
                 }
                 List<Ball> inn1 = ballRepository.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc(
