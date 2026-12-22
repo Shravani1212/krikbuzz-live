@@ -14,21 +14,32 @@ public record AppProperties(
         Gemini gemini,
         Simulator simulator,
         WebSocket websocket,
-        Commentary commentary
+        Commentary commentary,
+        Retention retention
 ) {
     @ConstructorBinding
     public AppProperties {
         if (websocket == null) {
-            websocket = new WebSocket(5000, 65536, 500, 500, 25000L);
+            websocket = new WebSocket(5000, 65536, 500, 500, 500, 25000L);
         }
         if (commentary == null) {
             commentary = new Commentary(4, 10000L, 64, 2);
         }
+        if (retention == null) {
+            retention = new Retention(0, 1000);
+        }
+    }
+
+    public AppProperties(Database database, Security security, Cors cors,
+                         Gemini gemini, Simulator simulator, WebSocket websocket,
+                         Commentary commentary) {
+        this(database, security, cors, gemini, simulator, websocket, commentary, new Retention(0, 1000));
     }
 
     public AppProperties(Database database, Security security, Cors cors,
                          Gemini gemini, Simulator simulator, WebSocket websocket) {
-        this(database, security, cors, gemini, simulator, websocket, new Commentary(4, 10000L, 64, 2));
+        this(database, security, cors, gemini, simulator, websocket,
+                new Commentary(4, 10000L, 64, 2), new Retention(0, 1000));
     }
     public record Database(
             String url,
@@ -126,15 +137,34 @@ public record AppProperties(
             int sendTimeLimitMs,
             int sendBufferSizeBytes,
             int replayCacheSize,
+            int replayPageSize,
             int maxSessionBufferSize,
             long pingIntervalMs
     ) {
+        @ConstructorBinding
         public WebSocket {
             if (sendTimeLimitMs <= 0) sendTimeLimitMs = 5000;
             if (sendBufferSizeBytes <= 0) sendBufferSizeBytes = 65536;
             if (replayCacheSize <= 0) replayCacheSize = 500;
+            if (replayPageSize <= 0) replayPageSize = 500;
             if (maxSessionBufferSize <= 0) maxSessionBufferSize = 500;
             if (pingIntervalMs <= 0) pingIntervalMs = 25000L;
+        }
+
+        public WebSocket(int sendTimeLimitMs, int sendBufferSizeBytes,
+                         int replayCacheSize, int maxSessionBufferSize, long pingIntervalMs) {
+            this(sendTimeLimitMs, sendBufferSizeBytes, replayCacheSize, 500, maxSessionBufferSize, pingIntervalMs);
+        }
+    }
+
+    public record Retention(
+            int keepGames,
+            int pruneBatchSize
+    ) {
+        @ConstructorBinding
+        public Retention {
+            if (keepGames < 0) keepGames = 0;
+            if (pruneBatchSize <= 0) pruneBatchSize = 1000;
         }
     }
 }

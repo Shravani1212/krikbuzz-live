@@ -1,5 +1,9 @@
 server:
   port: ${PORT:8081}
+  compression:
+    enabled: ${SERVER_COMPRESSION_ENABLED:true}
+    mime-types: application/json,text/plain,text/html,text/css,application/javascript
+    min-response-size: 1024
   tomcat:
     max-http-form-post-size: 64KB
     max-swallow-size: 64KB
@@ -68,5 +72,10 @@ app:
     send-time-limit-ms: ${WS_SEND_TIME_LIMIT_MS:5000}
     send-buffer-size-bytes: ${WS_SEND_BUFFER_SIZE_BYTES:65536}
     replay-cache-size: ${WS_REPLAY_CACHE_SIZE:500}
+    replay-page-size: ${WS_REPLAY_PAGE_SIZE:500}
     max-session-buffer-size: ${WS_MAX_SESSION_BUFFER_SIZE:500}
     ping-interval-ms: ${WS_PING_INTERVAL_MS:25000}
+
+  retention:
+    keep-games: ${BALL_RETENTION_KEEP_GAMES:0}
+    prune-batch-size: ${BALL_RETENTION_BATCH_SIZE:1000}

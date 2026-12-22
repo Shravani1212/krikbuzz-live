@@ -55,6 +55,7 @@ public class BallSimulator {
     private final PredictionService predictionService;
     private final CommentaryService commentaryService;
     private final InningsSummaryService inningsSummaryService;
+    private final BallRetentionService ballRetentionService;
     private final Executor scoringExecutor;
     private final AppProperties props;
 
@@ -71,6 +72,7 @@ public class BallSimulator {
                          PredictionService predictionService,
                          CommentaryService commentaryService,
                          InningsSummaryService inningsSummaryService,
+                         BallRetentionService ballRetentionService,
                          @Qualifier("scoringExecutor") Executor scoringExecutor,
                          AppProperties props) {
         this.matchRepository = matchRepository;
@@ -81,6 +83,7 @@ public class BallSimulator {
         this.predictionService = predictionService;
         this.commentaryService = commentaryService;
         this.inningsSummaryService = inningsSummaryService;
+        this.ballRetentionService = ballRetentionService;
         this.scoringExecutor = scoringExecutor;
         this.props = props;
     }
@@ -96,7 +99,7 @@ public class BallSimulator {
                          PredictionService predictionService,
                          AppProperties props) {
         this(matchRepository, ballRepository, scoreboardService, transactionTemplate,
-                matchHub, predictionService, null, null, Runnable::run, props);
+                matchHub, predictionService, null, null, null, Runnable::run, props);
     }
 
     /**
@@ -204,6 +207,23 @@ public class BallSimulator {
                         matchId, stampedDto.gameNumber(), stampedDto.innings(), ex.getMessage());
             }
         }
+        // 5. Optional retention pruning of old game_numbers off-path after rollover (disabled by default).
+        if (result != null && result.rolledOver() && stampedDto != null && ballRetentionService != null) {
+            final int newGameNumber = stampedDto.gameNumber();
+            try {
+                scoringExecutor.execute(() -> {
+                    try {
+                        ballRetentionService.pruneIfEnabled(matchId, newGameNumber);
+                    } catch (Exception ex) {
+                        log.warn("Ball retention pruning failed for match={} game={}: {}",
+                                matchId, newGameNumber, ex.getMessage());
+                    }
+                });
+            } catch (Exception ex) {
+                log.warn("Failed to enqueue retention pruning for match={} game={}: {}",
+                        matchId, newGameNumber, ex.getMessage());
+            }
+        }
         return stampedDto;
     }
 
@@ -224,6 +244,7 @@ public class BallSimulator {
         ScoreboardService.Scoreboard current = scoreboardService.compute(inningsBalls);
 
         // If innings already ended, advance innings or roll demo game_number without resetting seq.
+        boolean rolledOver = false;
         if (current.legalBalls() >= oversLimit * 6 || current.wickets() >= 10) {
             if (innings == 1) {
                 innings = 2;
@@ -240,6 +261,7 @@ public class BallSimulator {
                 match.setStatus("LIVE");
                 inningsBalls = List.of();
                 current = scoreboardService.compute(inningsBalls);
+                rolledOver = true;
                 log.info("Demo match rolled over to game_number={}", gameNumber);
             } else {
                 match.setStatus("COMPLETED");
@@ -307,10 +329,10 @@ public class BallSimulator {
         );
         boolean sixLegalComplete = delivery.legal() && ballInOver == 6;
         boolean inningsEnded = newWickets >= 10 || newLegalBalls >= oversLimit * 6;
-        return new StepResult(BallDto.from(ball, updated, createdTs, createdTs), sixLegalComplete || inningsEnded, inningsEnded);
+        return new StepResult(BallDto.from(ball, updated, createdTs, createdTs), sixLegalComplete || inningsEnded, inningsEnded, rolledOver);
     }
 
-    private record StepResult(BallDto dto, boolean overCompleted, boolean inningsEnded) {}
+    private record StepResult(BallDto dto, boolean overCompleted, boolean inningsEnded, boolean rolledOver) {}
 
     private Delivery generateDelivery() {
         int roll = ThreadLocalRandom.current().nextInt(100);

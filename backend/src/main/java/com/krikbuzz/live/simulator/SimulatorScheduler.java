@@ -20,6 +20,7 @@ public class SimulatorScheduler implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SimulatorScheduler.class);
 
     private final BallSimulator ballSimulator;
+    private final BallRetentionService ballRetentionService;
     private final AppProperties props;
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "demo-simulator");
@@ -30,8 +31,11 @@ public class SimulatorScheduler implements ApplicationRunner {
     private volatile boolean running = false;
     private long nextTickNanos = 0L;
 
-    public SimulatorScheduler(BallSimulator ballSimulator, AppProperties props) {
+    public SimulatorScheduler(BallSimulator ballSimulator,
+                              BallRetentionService ballRetentionService,
+                              AppProperties props) {
         this.ballSimulator = ballSimulator;
+        this.ballRetentionService = ballRetentionService;
         this.props = props;
     }
 
@@ -39,6 +43,11 @@ public class SimulatorScheduler implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         AppProperties.Simulator sim = props.simulator();
         ballSimulator.initCounterFromDb(sim.demoMatch().id());
+        try {
+            ballRetentionService.pruneMatchIfEnabled(sim.demoMatch().id());
+        } catch (Exception ex) {
+            log.warn("Startup ball retention pruning failed: {}", ex.getMessage());
+        }
         if (!sim.enabled()) {
             log.info("Demo simulator disabled via app.simulator.enabled=false");
             return;

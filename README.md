@@ -151,11 +151,15 @@ Defaults to `VITE_API_URL=http://localhost:8081` and `VITE_WS_URL=ws://localhost
 | `BALL_INTERVAL_MS` | No | `2000` | Drift-free target interval between simulated balls |
 | `SIMULATOR_INITIAL_DELAY_MS` | No | `1500` | Initial delay before first simulated tick |
 | `OVERS_PER_INNINGS` | No | `20` | Overs per innings for `demo` |
+| `SERVER_COMPRESSION_ENABLED` | No | `true` | Enables gzip response compression for JSON/text (`min-response-size: 1024`) |
 | `WS_SEND_TIME_LIMIT_MS` | No | `5000` | `ConcurrentWebSocketSessionDecorator` send timeout |
 | `WS_SEND_BUFFER_SIZE_BYTES` | No | `65536` | Per-session outbound byte buffer limit |
 | `WS_REPLAY_CACHE_SIZE` | No | `500` | In-memory replay ring buffer size per match |
+| `WS_REPLAY_PAGE_SIZE` | No | `500` | Keyset DB page size for HTTP streaming & cold WS replays |
 | `WS_MAX_SESSION_BUFFER_SIZE` | No | `500` | Per-session queued message cap before eviction |
 | `WS_PING_INTERVAL_MS` | No | `25000` | Server WebSocket ping interval |
+| `BALL_RETENTION_KEEP_GAMES` | No | `0` | Optional retention window: keep the most recent `N` `game_number`s (`0` = keep all, disabled) |
+| `BALL_RETENTION_BATCH_SIZE` | No | `1000` | Max rows deleted per batch when retention pruning runs |
 
 ### Frontend on Vercel (`/frontend`)
 - Root directory: `frontend`
@@ -354,12 +358,20 @@ Override target with `node loadtest.js wss://<your-host>/ws?matchId=demo`.
 
 ---
 
+## Large-History Safety & Retention
+
+- **`GET /api/matches/{id}/balls?since=<seq>`:** Streams `{"balls":[...]}` directly from PostgreSQL using keyset pagination (`WS_REPLAY_PAGE_SIZE`, default `500`) with gzip response compression enabled (`SERVER_COMPRESSION_ENABLED=true`, `min-response-size: 1024`), keeping heap usage constant even at 50,000+ balls without pinning a DB connection during client reads.
+- **WebSocket replay from `since=0`:** Checks the in-memory `500`-ball `ReplayCache` first; on cache misses, pages PostgreSQL in bounded keyset chunks (`WS_REPLAY_PAGE_SIZE=500`) and streams each ball immediately before flushing buffered live deliveries.
+- **Ball Retention (`app.retention`):** Disabled by default (`BALL_RETENTION_KEEP_GAMES=0`, keep all). When set to `N > 0`, `BallRetentionService` keeps the current `game_number` plus the previous `N - 1` games and prunes older balls (`game_number < currentGameNumber - N + 1`) in bounded batches (`BALL_RETENTION_BATCH_SIZE=1000`) off-path on startup and after each `demo` rollover, leaving the current game and strictly increasing `seq` untouched.
+
+---
+
 ## What I'd Do Next
 
 - **Redis Pub/Sub + multi-instance WS hub (G1)** so the live feed scales horizontally across multiple nodes with a shared replay ring buffer.
 - **Web Push wicket alerts** using the existing service worker.
 - **Voice "Ask the Match"** using browser speech recognition feeding the existing `/ask` endpoint.
-- **Database retention / partitioning** for `balls` (e.g., archive completed `game_number` rows on `demo` so `GET /balls?since=0` stays tiny over long uptimes).
+- **PostgreSQL partitioning / archival** for multi-month `balls` storage if `BALL_RETENTION_KEEP_GAMES` is left at `0`.
 - **Admin endpoint audit & metrics** (Micrometer/Prometheus counters for `ws_connected_clients`, `broadcast_ms`, `commentary_path`, `ask_path`, and `gemini_rate_limit_hits`).
 
 ## PWA & Offline Scorecard

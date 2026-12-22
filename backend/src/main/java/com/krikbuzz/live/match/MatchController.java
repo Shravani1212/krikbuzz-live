@@ -1,8 +1,11 @@
 package com.krikbuzz.live.match;
 
+import com.krikbuzz.live.config.AppProperties;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.io.IOException;
 import java.util.Map;
 
 @RestController
@@ -10,9 +13,11 @@ import java.util.Map;
 public class MatchController {
 
     private final MatchService matchService;
+    private final int replayPageSize;
 
-    public MatchController(MatchService matchService) {
+    public MatchController(MatchService matchService, AppProperties props) {
         this.matchService = matchService;
+        this.replayPageSize = props.websocket() != null ? props.websocket().replayPageSize() : 500;
     }
 
     @GetMapping
@@ -20,10 +25,15 @@ public class MatchController {
         return Map.of("matches", matchService.listMatches());
     }
 
-    @GetMapping("/{id}/balls")
-    public Map<String, List<BallDto>> getBalls(
+    @GetMapping(value = "/{id}/balls", produces = MediaType.APPLICATION_JSON_VALUE)
+    public void getBalls(
             @PathVariable String id,
-            @RequestParam(defaultValue = "0") int since) {
-        return Map.of("balls", matchService.getBallsSince(id, Math.max(since, 0)));
+            @RequestParam(defaultValue = "0") int since,
+            HttpServletResponse response) throws IOException {
+        // Validate match existence before committing a 200 streaming JSON response.
+        matchService.findMatchOrThrow(id);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        matchService.streamBallsSince(id, Math.max(since, 0), replayPageSize, response.getOutputStream());
     }
 }

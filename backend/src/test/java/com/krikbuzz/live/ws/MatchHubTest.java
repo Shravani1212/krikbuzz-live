@@ -8,6 +8,7 @@ import com.krikbuzz.live.match.BallDto;
 import com.krikbuzz.live.match.BallRepository;
 import com.krikbuzz.live.match.ExtraType;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
@@ -32,6 +33,10 @@ class MatchHubTest {
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     private AppProperties testProps(int replayCacheSize, int maxSessionBufferSize) {
+        return testProps(replayCacheSize, 500, maxSessionBufferSize);
+    }
+
+    private AppProperties testProps(int replayCacheSize, int replayPageSize, int maxSessionBufferSize) {
         return new AppProperties(
                 new AppProperties.Database("jdbc:postgresql://localhost:5432/test", "u", "p", 5),
                 new AppProperties.Security("12345678901234567890123456789012", 3600, "a@b.com", "pw"),
@@ -39,7 +44,7 @@ class MatchHubTest {
                 new AppProperties.Gemini("", "gemini-2.0-flash"),
                 new AppProperties.Simulator(false, 2000, 1500, 20,
                         new AppProperties.Simulator.DemoMatch("demo", "Demo", "A", "B")),
-                new AppProperties.WebSocket(5000, 65536, replayCacheSize, maxSessionBufferSize, 25000L)
+                new AppProperties.WebSocket(5000, 65536, replayCacheSize, replayPageSize, maxSessionBufferSize, 25000L)
         );
     }
 
@@ -88,7 +93,7 @@ class MatchHubTest {
 
         MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 500)) {
             @Override
-            List<CachedBall> loadReplayBalls(String matchId, int since) {
+            boolean replayBalls(String matchId, int since, ClientSession client) {
                 replayStarted.countDown();
                 try {
                     assertTrue(releaseReplay.await(5, TimeUnit.SECONDS));
@@ -96,11 +101,9 @@ class MatchHubTest {
                     throw new RuntimeException(e);
                 }
                 try {
-                    return List.of(
-                            new CachedBall(1, objectMapper.writeValueAsString(ballDto(1))),
-                            new CachedBall(2, objectMapper.writeValueAsString(ballDto(2))),
-                            new CachedBall(3, objectMapper.writeValueAsString(ballDto(3)))
-                    );
+                    return client.sendReplayBall(1, objectMapper.writeValueAsString(ballDto(1)))
+                            && client.sendReplayBall(2, objectMapper.writeValueAsString(ballDto(2)))
+                            && client.sendReplayBall(3, objectMapper.writeValueAsString(ballDto(3)));
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
@@ -142,7 +145,8 @@ class MatchHubTest {
     @Test
     void broadcastsIdenticalJsonToAllClientsAndEvictsFailingSession() throws Exception {
         BallRepository repo = mock(BallRepository.class);
-        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 0)).thenReturn(List.of());
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(0), any(Pageable.class)))
+                .thenReturn(List.of());
         MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 500));
 
         List<String> sentA = Collections.synchronizedList(new ArrayList<>());
@@ -170,7 +174,7 @@ class MatchHubTest {
     @Test
     void usesInMemoryCacheForRecentSinceAndFallsBackToSqlForOlder() throws Exception {
         BallRepository repo = mock(BallRepository.class);
-        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 1))
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(1), any(Pageable.class)))
                 .thenReturn(List.of(ballEntity(2), ballEntity(3), ballEntity(4), ballEntity(5)));
 
         MatchHub hub = new MatchHub(repo, objectMapper, testProps(3, 500));
@@ -187,10 +191,33 @@ class MatchHubTest {
         assertTrue(hitFrom5.isEmpty());
         verifyNoInteractions(repo);
 
-        // since=1 is older than cache oldest-1 (2) -> falls back to SQL.
+        // since=1 is older than cache oldest-1 (2) -> falls back to paged SQL.
         List<MatchHub.CachedBall> fallback = hub.loadReplayBalls("demo", 1);
         assertEquals(List.of(2, 3, 4, 5), fallback.stream().map(MatchHub.CachedBall::seq).toList());
-        verify(repo).findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 1);
+        verify(repo).findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(1), any(Pageable.class));
+    }
+
+    @Test
+    void pagesDbReplayInBoundedKeysetChunks() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(0), argThat(p -> p.getPageSize() == 2)))
+                .thenReturn(List.of(ballEntity(1), ballEntity(2)));
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(2), argThat(p -> p.getPageSize() == 2)))
+                .thenReturn(List.of(ballEntity(3), ballEntity(4)));
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(4), argThat(p -> p.getPageSize() == 2)))
+                .thenReturn(List.of(ballEntity(5)));
+
+        MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 2, 500));
+        List<String> sent = Collections.synchronizedList(new ArrayList<>());
+        WebSocketSession session = mockSession("paged", sent);
+
+        hub.register("demo", 0, session);
+
+        assertEquals(List.of("ball:1", "ball:2", "ball:3", "ball:4", "ball:5"), summarize(sent));
+        verify(repo).findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(0), argThat(p -> p.getPageSize() == 2));
+        verify(repo).findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(2), argThat(p -> p.getPageSize() == 2));
+        verify(repo).findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(4), argThat(p -> p.getPageSize() == 2));
+        verifyNoMoreInteractions(repo);
     }
 
     @Test
@@ -201,14 +228,14 @@ class MatchHubTest {
 
         MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 2)) {
             @Override
-            List<CachedBall> loadReplayBalls(String matchId, int since) {
+            boolean replayBalls(String matchId, int since, ClientSession client) {
                 replayStarted.countDown();
                 try {
                     assertTrue(releaseReplay.await(5, TimeUnit.SECONDS));
                 } catch (InterruptedException e) {
                     throw new RuntimeException(e);
                 }
-                return List.of();
+                return true;
             }
         };
 
@@ -236,7 +263,8 @@ class MatchHubTest {
     @Test
     void slowSessionDoesNotBlockHealthyClientWithVirtualThreads() throws Exception {
         BallRepository repo = mock(BallRepository.class);
-        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc("demo", 0)).thenReturn(List.of());
+        when(repo.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(eq("demo"), eq(0), any(Pageable.class)))
+                .thenReturn(List.of());
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             MatchHub hub = new MatchHub(repo, objectMapper, testProps(500, 500), executor);

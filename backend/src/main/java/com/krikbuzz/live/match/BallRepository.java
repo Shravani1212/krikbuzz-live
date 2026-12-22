@@ -1,5 +1,6 @@
 package com.krikbuzz.live.match;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +12,24 @@ import java.util.List;
 public interface BallRepository extends JpaRepository<Ball, Long> {
 
     List<Ball> findByMatchIdAndSeqGreaterThanOrderBySeqAsc(String matchId, int since);
+
+    List<Ball> findByMatchIdAndSeqGreaterThanOrderBySeqAsc(String matchId, int since, Pageable pageable);
+
+    @Modifying
+    @Transactional
+    @Query(value = """
+            DELETE FROM balls
+            WHERE id IN (
+                SELECT id FROM balls
+                WHERE match_id = :matchId AND game_number < :cutoffGameNumber
+                ORDER BY id
+                LIMIT :batchSize
+            )
+            """, nativeQuery = true)
+    int deleteOldGameBallsBatch(
+            @Param("matchId") String matchId,
+            @Param("cutoffGameNumber") int cutoffGameNumber,
+            @Param("batchSize") int batchSize);
 
     List<Ball> findByMatchIdAndGameNumberAndInningsOrderBySeqAsc(String matchId, int gameNumber, int innings);
 

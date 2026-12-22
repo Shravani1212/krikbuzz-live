@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -34,6 +35,7 @@ public class MatchHub {
     private final ObjectMapper objectMapper;
     private final Executor sendExecutor;
     private final int replayCacheSize;
+    private final int replayPageSize;
     private final int maxSessionBufferSize;
     private final int sendTimeLimitMs;
     private final int sendBufferSizeBytes;
@@ -53,6 +55,7 @@ public class MatchHub {
         this.sendExecutor = sendExecutor;
         AppProperties.WebSocket ws = props.websocket();
         this.replayCacheSize = ws.replayCacheSize();
+        this.replayPageSize = ws.replayPageSize();
         this.maxSessionBufferSize = ws.maxSessionBufferSize();
         this.sendTimeLimitMs = ws.sendTimeLimitMs();
         this.sendBufferSizeBytes = ws.sendBufferSizeBytes();
@@ -77,13 +80,10 @@ public class MatchHub {
         rooms.computeIfAbsent(matchId, k -> new CopyOnWriteArraySet<>()).add(client);
 
         try {
-            // (2) Replay balls with seq > since in order (in-memory cache first, SQL fallback).
-            List<CachedBall> replay = loadReplayBalls(matchId, since);
-            for (CachedBall ball : replay) {
-                if (!client.sendReplayBall(ball.seq(), ball.json())) {
-                    unregister(wrapped.getId());
-                    return;
-                }
+            // (2) Replay balls with seq > since in order (in-memory 500-ball cache first, paged SQL fallback).
+            if (!replayBalls(matchId, since, client)) {
+                unregister(wrapped.getId());
+                return;
             }
 
             // (3) Flush buffered messages (balls skip seq <= lastSentSeq; non-balls pass through)
@@ -207,6 +207,46 @@ public class MatchHub {
         cache.updateCommentary(seq, commentary, objectMapper);
     }
 
+    boolean replayBalls(String matchId, int since, ClientSession client) {
+        ReplayCache cache = replayCaches.get(matchId);
+        if (cache != null) {
+            Optional<List<CachedBall>> cached = cache.getIfComplete(since);
+            if (cached.isPresent()) {
+                for (CachedBall ball : cached.get()) {
+                    if (!client.sendReplayBall(ball.seq(), ball.json())) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+        // Cache miss: page through DB in bounded keyset chunks so large histories never fill heap.
+        int cursor = Math.max(since, 0);
+        long serverTs = System.currentTimeMillis();
+        int pageSize = Math.max(1, replayPageSize);
+        while (true) {
+            List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
+                    matchId, cursor, PageRequest.of(0, pageSize));
+            if (page.isEmpty()) {
+                return true;
+            }
+            for (Ball row : page) {
+                try {
+                    String json = objectMapper.writeValueAsString(BallDto.from(row, null, serverTs));
+                    if (!client.sendReplayBall(row.getSeq(), json)) {
+                        return false;
+                    }
+                } catch (Exception ex) {
+                    throw new IllegalStateException("Failed to serialize replayed ball seq=" + row.getSeq(), ex);
+                }
+            }
+            cursor = page.get(page.size() - 1).getSeq();
+            if (page.size() < pageSize) {
+                return true;
+            }
+        }
+    }
+
     List<CachedBall> loadReplayBalls(String matchId, int since) {
         ReplayCache cache = replayCaches.get(matchId);
         if (cache != null) {
@@ -216,14 +256,26 @@ public class MatchHub {
             }
         }
         long serverTs = System.currentTimeMillis();
-        List<Ball> rows = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(matchId, since);
-        List<CachedBall> result = new ArrayList<>(rows.size());
-        for (Ball row : rows) {
-            try {
-                String json = objectMapper.writeValueAsString(BallDto.from(row, null, serverTs));
-                result.add(new CachedBall(row.getSeq(), json));
-            } catch (Exception ex) {
-                throw new IllegalStateException("Failed to serialize replayed ball seq=" + row.getSeq(), ex);
+        int cursor = Math.max(since, 0);
+        int pageSize = Math.max(1, replayPageSize);
+        List<CachedBall> result = new ArrayList<>();
+        while (true) {
+            List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
+                    matchId, cursor, PageRequest.of(0, pageSize));
+            if (page.isEmpty()) {
+                break;
+            }
+            for (Ball row : page) {
+                try {
+                    String json = objectMapper.writeValueAsString(BallDto.from(row, null, serverTs));
+                    result.add(new CachedBall(row.getSeq(), json));
+                } catch (Exception ex) {
+                    throw new IllegalStateException("Failed to serialize replayed ball seq=" + row.getSeq(), ex);
+                }
+            }
+            cursor = page.get(page.size() - 1).getSeq();
+            if (page.size() < pageSize) {
+                break;
             }
         }
         return result;
