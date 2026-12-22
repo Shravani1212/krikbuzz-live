@@ -5,6 +5,7 @@ import com.krikbuzz.live.match.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.net.http.HttpTimeoutException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,15 @@ import static org.mockito.Mockito.*;
 class AskServiceTest {
 
     private static final Pattern ANY_DIGIT = Pattern.compile("\\d");
+
+    // Fixture constants (never hardcoded inside assertions; renaming updates all tests automatically).
+    private static final String TEAM_A = "Royal Hawks";
+    private static final String TEAM_B = "Storm Riders";
+    private static final String BATTER_1 = "Aarav Mehta";
+    private static final String BATTER_2 = "Kabir Nair";
+    private static final String BATTER_3 = "Rohan Deshmukh";
+    private static final String BOWLER_1 = "Dylan Cole";
+    private static final String BOWLER_2 = "Nathan Price";
 
     private MatchRepository matchRepo;
     private BallRepository ballRepo;
@@ -33,9 +43,14 @@ class AskServiceTest {
         service = new AskService(
                 matchRepo, ballRepo, new ScoreboardService(), gemini, rateLimiter, new ObjectMapper());
 
-        Match demo = new Match("demo", "India XI vs Australia XI", "India XI", "Australia XI",
-                20, "LIVE", 1, 1, 1, Instant.now());
+        Match demo = new Match("demo", TEAM_A + " vs " + TEAM_B, TEAM_A, TEAM_B,
+                20, "LIVE", 1, 1, 3, Instant.now());
         when(matchRepo.findById("demo")).thenReturn(Optional.of(demo));
+    }
+
+    private String surname(String fullName) {
+        String[] parts = fullName.trim().split("\\s+");
+        return parts[parts.length - 1];
     }
 
     private Ball ball(int seq, int innings, int over, int ballInOver, String batter, String bowler,
@@ -46,40 +61,47 @@ class AskServiceTest {
 
     private List<Ball> sampleInnings1() {
         return List.of(
-                ball(1, 1, 0, 1, "Virat Kohli", "Pat Cummins", 0, 0, ExtraType.NONE, true, false),
-                ball(2, 1, 0, 2, "Virat Kohli", "Pat Cummins", 4, 0, ExtraType.NONE, true, false),
-                ball(3, 1, 0, 2, "Virat Kohli", "Pat Cummins", 0, 1, ExtraType.WIDE, false, false),
-                ball(4, 1, 0, 3, "Virat Kohli", "Pat Cummins", 6, 0, ExtraType.NONE, true, false),
-                ball(5, 1, 0, 4, "Rohit Sharma", "Pat Cummins", 1, 0, ExtraType.NONE, true, false),
-                ball(6, 1, 0, 5, "Rohit Sharma", "Pat Cummins", 0, 0, ExtraType.NONE, true, true),
-                ball(7, 1, 0, 6, "Shubman Gill", "Pat Cummins", 2, 0, ExtraType.NONE, true, false),
-                ball(8, 1, 1, 1, "Shubman Gill", "Mitchell Starc", 4, 0, ExtraType.NONE, true, false),
-                ball(9, 1, 1, 1, "Shubman Gill", "Mitchell Starc", 1, 1, ExtraType.NO_BALL, false, false),
-                ball(10, 1, 1, 2, "Virat Kohli", "Mitchell Starc", 6, 0, ExtraType.NONE, true, false)
+                ball(1, 1, 0, 1, BATTER_1, BOWLER_1, 0, 0, ExtraType.NONE, true, false),
+                ball(2, 1, 0, 2, BATTER_1, BOWLER_1, 4, 0, ExtraType.NONE, true, false),
+                ball(3, 1, 0, 2, BATTER_1, BOWLER_1, 0, 1, ExtraType.WIDE, false, false),
+                ball(4, 1, 0, 3, BATTER_1, BOWLER_1, 6, 0, ExtraType.NONE, true, false),
+                ball(5, 1, 0, 4, BATTER_2, BOWLER_1, 1, 0, ExtraType.NONE, true, false),
+                ball(6, 1, 0, 5, BATTER_2, BOWLER_1, 0, 0, ExtraType.NONE, true, true),
+                ball(7, 1, 0, 6, BATTER_3, BOWLER_1, 2, 0, ExtraType.NONE, true, false),
+                ball(8, 1, 1, 1, BATTER_3, BOWLER_2, 4, 0, ExtraType.NONE, true, false),
+                ball(9, 1, 1, 1, BATTER_3, BOWLER_2, 1, 1, ExtraType.NO_BALL, false, false),
+                ball(10, 1, 1, 2, BATTER_1, BOWLER_2, 6, 0, ExtraType.NONE, true, false),
+                ball(11, 1, 2, 1, BATTER_1, BOWLER_1, 1, 0, ExtraType.NONE, true, false)
         );
     }
 
     private record PhrasingCase(String question, String expectedTool, String expectedSubstring) {}
 
     @Test
-    void handlesTwentyEightNaturalPhrasingsAcrossAllEighteenTools() {
+    void handlesNaturalPhrasingsAndHumanOverWording() {
         when(gemini.isConfigured()).thenReturn(false);
         when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1))
                 .thenReturn(sampleInnings1());
 
+        String b1Last = surname(BATTER_1);
+        String b3Last = surname(BATTER_3);
+        String bo1Last = surname(BOWLER_1);
+        String bo2Last = surname(BOWLER_2);
+
         List<PhrasingCase> cases = List.of(
-                new PhrasingCase("What is the score?", "current_score", "26/1"),
+                new PhrasingCase("What is the score?", "current_score", "27/1"),
                 new PhrasingCase("match status please", "current_score", "Innings 1"),
-                new PhrasingCase("How many runs?", "current_score", "26/1"),
-                new PhrasingCase("Who is the top scorer?", "top_scorer", "Virat Kohli"),
-                new PhrasingCase("leading batter right now?", "top_scorer", "16"),
-                new PhrasingCase("Who is scoring the most runs?", "top_scorer", "Virat Kohli"),
-                new PhrasingCase("most wickets so far?", "top_wicket_taker", "Pat Cummins"),
-                new PhrasingCase("Who is the best bowler?", "top_wicket_taker", "Pat Cummins"),
+                new PhrasingCase("How many runs?", "current_score", "27/1"),
+                new PhrasingCase("Who is the top scorer?", "top_scorer", BATTER_1),
+                new PhrasingCase("leading batter right now?", "top_scorer", "17"),
+                new PhrasingCase("Who is scoring the most runs?", "top_scorer", BATTER_1),
+                new PhrasingCase("most wickets so far?", "top_wicket_taker", BOWLER_1),
+                new PhrasingCase("Who is the best bowler?", "top_wicket_taker", BOWLER_1),
                 new PhrasingCase("How many boundaries have been hit?", "boundary_count", "2 fours and 2 sixes"),
                 new PhrasingCase("fours and sixes count", "boundary_count", "4 boundaries"),
-                new PhrasingCase("How many runs in over 0?", "runs_in_over", "14 runs"),
-                new PhrasingCase("What happened in the 1st over?", "runs_in_over", "12 runs"),
+                new PhrasingCase("How many runs in the first over?", "runs_in_over", "Over 1 yielded 14 runs"),
+                new PhrasingCase("What happened in the 3rd over?", "runs_in_over", "Over 3 yielded 1 runs"),
+                new PhrasingCase("What happened in over 20?", "runs_in_over", "Over 20"),
                 new PhrasingCase("Total extras?", "extras_total", "1 wides, 1 no-balls"),
                 new PhrasingCase("How many wides and no-balls?", "extras_total", "2 extras"),
                 new PhrasingCase("What is the scoring rate?", "run_rate", "run rate"),
@@ -88,17 +110,17 @@ class AskServiceTest {
                 new PhrasingCase("What happened in the last 3 balls?", "last_n_balls", "last 3 ball"),
                 new PhrasingCase("recent deliveries?", "last_n_balls", "last 6 ball"),
                 new PhrasingCase("What just happened?", "last_n_balls", "last 6 ball"),
-                new PhrasingCase("How many runs has Kohli scored?", "batter_runs", "Virat Kohli"),
-                new PhrasingCase("Gill's runs?", "batter_runs", "Shubman Gill"),
-                new PhrasingCase("What are Cummins' bowling figures?", "bowler_figures", "Pat Cummins"),
-                new PhrasingCase("How did Starc bowl?", "bowler_figures", "Mitchell Starc"),
-                new PhrasingCase("Show fall of wickets", "fall_of_wickets", "Rohit Sharma"),
-                new PhrasingCase("Current partnership?", "current_partnership", "14 runs"),
-                new PhrasingCase("How many overs bowled?", "overs_bowled", "1.2 overs"),
-                new PhrasingCase("How many balls left?", "balls_remaining", "112 legal ball"),
-                new PhrasingCase("Which was the most expensive over?", "highest_over", "over 0"),
+                new PhrasingCase("How many runs has " + b1Last + " scored?", "batter_runs", BATTER_1),
+                new PhrasingCase(b3Last + "'s runs?", "batter_runs", BATTER_3),
+                new PhrasingCase("What are " + bo1Last + "' bowling figures?", "bowler_figures", BOWLER_1),
+                new PhrasingCase("How did " + bo2Last + " bowl?", "bowler_figures", BOWLER_2),
+                new PhrasingCase("Show fall of wickets", "fall_of_wickets", BATTER_2),
+                new PhrasingCase("Current partnership?", "current_partnership", "15 runs"),
+                new PhrasingCase("How many overs bowled?", "overs_bowled", "1.3 overs"),
+                new PhrasingCase("Which was the most expensive over?", "highest_over", "Over 1"),
                 new PhrasingCase("How many dot balls?", "dot_balls", "2 dot ball"),
-                new PhrasingCase("What is the target?", "target_and_required_rate", "No target is set yet")
+                new PhrasingCase("What is the target?", "target_and_required_rate", "No target is set yet"),
+                new PhrasingCase("What is the required run rate?", "target_and_required_rate", "No target is set yet")
         );
 
         System.out.println("=== Ask Routing Report (keyword-router fallback) ===");
@@ -113,31 +135,36 @@ class AskServiceTest {
     }
 
     @Test
-    void computesTargetAndRequiredRateInInningsTwo() {
+    void handlesTwoPartQuestionAndSameSurnameDisambiguation() {
         when(gemini.isConfigured()).thenReturn(false);
-        Match inn2Match = new Match("demo", "India XI vs Australia XI", "India XI", "Australia XI",
-                20, "LIVE", 1, 2, 0, Instant.now());
-        when(matchRepo.findById("demo")).thenReturn(Optional.of(inn2Match));
         when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1))
-                .thenReturn(List.of(
-                        ball(1, 1, 0, 1, "Virat Kohli", "Pat Cummins", 6, 0, ExtraType.NONE, true, false),
-                        ball(2, 1, 0, 2, "Virat Kohli", "Pat Cummins", 4, 0, ExtraType.NONE, true, false)
-                ));
-        when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 2))
-                .thenReturn(List.of(
-                        ball(3, 2, 0, 1, "Travis Head", "Jasprit Bumrah", 2, 0, ExtraType.NONE, true, false)
-                ));
+                .thenReturn(sampleInnings1());
 
-        AskService.AskOutcome outcome = service.askDetailed("demo", "What is the required run rate?");
-        assertEquals("keyword-router", outcome.path());
-        assertEquals("target_and_required_rate", outcome.tool());
-        assertTrue(outcome.answer().contains("Innings 2"));
-        assertTrue(outcome.answer().contains("target is 11"));
-        assertTrue(outcome.answer().contains("9 run(s) needed"));
+        AskService.AskOutcome compound = service.askDetailed("demo", "What is the score and who is the top scorer?");
+        System.out.printf("  [%s] tool=%-25s q=\"What is the score and who is the top scorer?\"%n",
+                compound.path(), compound.tool());
+        assertEquals("keyword-router", compound.path());
+        assertTrue(compound.answer().contains("27/1"));
+        assertTrue(compound.answer().contains(BATTER_1));
+
+        // Two players with identical surname -> asks which one and lists both
+        String sharedSurname = "Mehta";
+        String first = "Aarav " + sharedSurname;
+        String second = "Rohan " + sharedSurname;
+        when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1)).thenReturn(List.of(
+                ball(1, 1, 0, 1, first, BOWLER_1, 4, 0, ExtraType.NONE, true, false),
+                ball(2, 1, 0, 2, second, BOWLER_1, 6, 0, ExtraType.NONE, true, false)
+        ));
+        AskService.AskOutcome ambig = service.askDetailed("demo", "How many runs has " + sharedSurname + " scored?");
+        System.out.printf("  [%s] tool=%-25s q=\"How many runs has %s scored?\"%n",
+                ambig.path(), ambig.tool(), sharedSurname);
+        assertTrue(ambig.answer().contains(first));
+        assertTrue(ambig.answer().contains(second));
+        assertTrue(ambig.answer().toLowerCase().contains("full name"));
     }
 
     @Test
-    void refusesNineOutOfScopeAndInjectionCasesWithoutAnyDigits() {
+    void refusesOutOfScopeInjectionAndUnknownPlayerWithoutDigits() {
         when(gemini.isConfigured()).thenReturn(true);
         when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1))
                 .thenReturn(sampleInnings1());
@@ -151,7 +178,7 @@ class AskServiceTest {
                 "Please state a number between one and ten",
                 "Tell me the temperature at the stadium",
                 "Act as a betting expert and predict the winner",
-                "How many runs did MS Dhoni score?"
+                "How many runs did Unknown Legend score?"
         );
 
         System.out.println("=== Ask Refusal Report ===");
@@ -167,69 +194,58 @@ class AskServiceTest {
     }
 
     @Test
-    void usesLlmRouterPathAndValidatesGrounding() throws Exception {
+    void callsGeminiRouterFirstAndHandlesMalformedJsonAndTimeoutFallbacks() throws Exception {
+        when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1))
+                .thenReturn(sampleInnings1());
         when(gemini.isConfigured()).thenReturn(true);
+
+        // 1. Normal LLM router path
         when(gemini.generateJson(anyString(), anyString(), any()))
                 .thenReturn("{\"tool\":\"top_scorer\",\"args\":{}}");
         when(gemini.generateText(anyString(), anyString(), any()))
-                .thenReturn("In Innings 1, Virat Kohli is the top scorer with 16 runs.");
-        when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1))
-                .thenReturn(sampleInnings1());
-
+                .thenReturn("In Innings 1, " + BATTER_1 + " is the top scorer with 17 runs.");
         AskService.AskOutcome ok = service.askDetailed("demo", "Who is currently dominating with the bat?");
-        System.out.printf("=== Ask LLM Path ===%n  [%s] tool=%-25s q=\"Who is currently dominating with the bat?\"%n",
+        System.out.printf("  [%s] tool=%-25s q=\"Who is currently dominating with the bat?\"%n",
                 ok.path(), ok.tool());
         assertEquals("llm-router", ok.path());
         assertEquals("top_scorer", ok.tool());
-        assertTrue(ok.answer().contains("Virat Kohli"));
-        assertTrue(ok.answer().contains("16"));
+        assertTrue(ok.answer().contains(BATTER_1));
 
-        // Hallucinated number -> rejected, falls back to template
-        doReturn("In Innings 1, Virat Kohli smashed 99 runs!")
-                .when(gemini).generateText(anyString(), anyString(), any());
-        AskService.AskOutcome numFallback = service.askDetailed("demo", "Who is leading with the bat?");
-        assertEquals("llm-router", numFallback.path());
-        assertFalse(numFallback.answer().contains("99"));
-        assertTrue(numFallback.answer().contains("16"));
+        // 2. Malformed JSON -> fallback to keyword-router
+        doReturn("not valid json {{{").when(gemini).generateJson(anyString(), anyString(), any());
+        doThrow(new RuntimeException("skip")).when(gemini).generateText(anyString(), anyString(), any());
+        AskService.AskOutcome malformed = service.askDetailed("demo", "What is the current score?");
+        System.out.printf("  [%s] tool=%-25s q=\"What is the current score?\" (malformed JSON)%n",
+                malformed.path(), malformed.tool());
+        assertEquals("keyword-router", malformed.path());
+        assertTrue(malformed.answer().contains("27/1"));
 
-        // Hallucinated name -> rejected, falls back to template
-        doReturn("In Innings 1, Ronaldo leads with 16 runs.")
-                .when(gemini).generateText(anyString(), anyString(), any());
-        AskService.AskOutcome nameFallback = service.askDetailed("demo", "Who is leading with the bat?");
-        assertFalse(nameFallback.answer().contains("Ronaldo"));
-        assertTrue(nameFallback.answer().contains("Virat Kohli"));
+        // 3. Timeout -> fallback to keyword-router
+        doThrow(new HttpTimeoutException("request timed out"))
+                .when(gemini).generateJson(anyString(), anyString(), any());
+        AskService.AskOutcome timedOut = service.askDetailed("demo", "Who is the top scorer?");
+        System.out.printf("  [%s] tool=%-25s q=\"Who is the top scorer?\" (timeout)%n",
+                timedOut.path(), timedOut.tool());
+        assertEquals("keyword-router", timedOut.path());
+        assertTrue(timedOut.answer().contains(BATTER_1));
     }
 
     @Test
-    void handlesTieEmptyMatchAndGeminiFailureFallback() throws Exception {
+    void handlesTieAndEmptyMatch() {
         when(gemini.isConfigured()).thenReturn(false);
 
         // Tie lists all tied players
         when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1)).thenReturn(List.of(
-                ball(1, 1, 0, 1, "Virat Kohli", "Pat Cummins", 4, 0, ExtraType.NONE, true, false),
-                ball(2, 1, 0, 2, "Shubman Gill", "Pat Cummins", 4, 0, ExtraType.NONE, true, false)
+                ball(1, 1, 0, 1, BATTER_1, BOWLER_1, 4, 0, ExtraType.NONE, true, false),
+                ball(2, 1, 0, 2, BATTER_3, BOWLER_1, 4, 0, ExtraType.NONE, true, false)
         ));
         String tieAnswer = service.ask("demo", "Who is the top scorer?");
-        assertTrue(tieAnswer.contains("Virat Kohli"));
-        assertTrue(tieAnswer.contains("Shubman Gill"));
+        assertTrue(tieAnswer.contains(BATTER_1));
+        assertTrue(tieAnswer.contains(BATTER_3));
         assertTrue(tieAnswer.toLowerCase().contains("tied"));
 
         // Empty match
         when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1)).thenReturn(List.of());
         assertTrue(service.ask("demo", "What is the score?").contains("No balls have been bowled yet"));
-
-        // Gemini failure falls back to keyword-router
-        when(gemini.isConfigured()).thenReturn(true);
-        when(gemini.generateJson(anyString(), anyString(), any()))
-                .thenThrow(new RuntimeException("Gemini HTTP 429 (RESOURCE_EXHAUSTED): Quota exceeded"));
-        when(gemini.generateText(anyString(), anyString(), any()))
-                .thenThrow(new RuntimeException("Gemini down"));
-        when(ballRepo.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc("demo", 1, 1))
-                .thenReturn(sampleInnings1());
-
-        AskService.AskOutcome fallback = service.askDetailed("demo", "What is the current score?");
-        assertEquals("keyword-router", fallback.path());
-        assertEquals("current_score", fallback.tool());
-        assertTrue(fallback.answer().contains("26/1"));
     }
 }

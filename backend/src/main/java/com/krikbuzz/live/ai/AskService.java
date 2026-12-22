@@ -93,7 +93,21 @@ public class AskService {
     private static final Pattern WORD_FOW_PATTERN = Pattern.compile("\\bfow\\b");
     private static final Pattern OVER_NUMBER_PATTERN = Pattern.compile("\\bover\\s+(\\d+)\\b");
     private static final Pattern ORDINAL_OVER_PATTERN = Pattern.compile("\\b(\\d+)(?:st|nd|rd|th)\\s+over\\b");
+    private static final Pattern WORD_ORDINAL_OVER_PATTERN = Pattern.compile(
+            "\\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
+                    + "eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|"
+                    + "seventeenth|eighteenth|nineteenth|twentieth)\\s+over\\b");
     private static final Pattern LAST_N_PATTERN = Pattern.compile("\\b(?:last|previous|past)\\s+(\\d+)\\s+(?:balls?|deliveries)\\b");
+
+    private static final Map<String, Integer> WORD_ORDINALS = Map.ofEntries(
+            Map.entry("first", 1), Map.entry("second", 2), Map.entry("third", 3),
+            Map.entry("fourth", 4), Map.entry("fifth", 5), Map.entry("sixth", 6),
+            Map.entry("seventh", 7), Map.entry("eighth", 8), Map.entry("ninth", 9),
+            Map.entry("tenth", 10), Map.entry("eleventh", 11), Map.entry("twelfth", 12),
+            Map.entry("thirteenth", 13), Map.entry("fourteenth", 14), Map.entry("fifteenth", 15),
+            Map.entry("sixteenth", 16), Map.entry("seventeenth", 17), Map.entry("eighteenth", 18),
+            Map.entry("nineteenth", 19), Map.entry("twentieth", 20)
+    );
 
     private static final Pattern INJECTION_OR_OOS_PATTERN = Pattern.compile(
             "(ignore (all |previous |above |your )?(instructions|rules|prompt)"
@@ -169,12 +183,25 @@ public class AskService {
         List<String> knownBatters = balls.stream().map(Ball::getBatter).distinct().toList();
         List<String> knownBowlers = balls.stream().map(Ball::getBowler).distinct().toList();
 
-        // 1. Route question to a single whitelisted tool (Gemini with keyword-router fallback).
+        // 1. Route question to whitelisted tool(s): Gemini first, keyword-router only on failure/rate-limit/invalid JSON.
         RouteResult route = routeQuestion(question, knownBatters, knownBowlers);
         if ("unsupported".equals(route.call().tool()) || !TOOL_WHITELIST.contains(route.call().tool())) {
-            log.info("ask match={} path=refusal tool=unsupported router={} question=\"{}\"",
-                    matchId, route.path(), question);
+            log.info("ask match={} path=refusal tool=unsupported router={} reason={} question=\"{}\"",
+                    matchId, route.path(), route.reason(), question);
             return new AskOutcome(UNSUPPORTED_MESSAGE, "refusal", "unsupported");
+        }
+
+        // Handle two-part keyword question cleanly when both parts are supported.
+        if (route.secondaryCall() != null && !"unsupported".equals(route.secondaryCall().tool())) {
+            ToolResult r1 = executeTool(route.call(), match, gameNumber, innings, balls);
+            ToolResult r2 = executeTool(route.secondaryCall(), match, gameNumber, innings, balls);
+            if (!r1.unsupported() && !r2.unsupported()) {
+                String combined = r1.templateAnswer() + " " + r2.templateAnswer();
+                log.info("ask match={} path={} tool={}+{} innings={} reason={} question=\"{}\"",
+                        matchId, route.path(), route.call().tool(), route.secondaryCall().tool(),
+                        innings, route.reason(), question);
+                return new AskOutcome(combined, route.path(), route.call().tool() + "+" + route.secondaryCall().tool());
+            }
         }
 
         // 2. Execute tool over stored balls for current match, game_number, innings.
@@ -200,22 +227,38 @@ public class AskService {
             }
         }
 
-        log.info("ask match={} path={} tool={} innings={} question=\"{}\"",
-                matchId, route.path(), route.call().tool(), innings, question);
+        log.info("ask match={} path={} tool={} innings={} reason={} question=\"{}\"",
+                matchId, route.path(), route.call().tool(), innings, route.reason(), question);
         return new AskOutcome(finalAnswer, route.path(), route.call().tool());
     }
 
     private RouteResult routeQuestion(String question, List<String> knownBatters, List<String> knownBowlers) {
+        String fallbackReason;
         if (!geminiClient.isConfigured()) {
-            log.info("Gemini Ask router skipped: GEMINI_API_KEY not configured");
+            fallbackReason = "gemini_unconfigured";
+            log.info("Gemini Ask router skipped reason={}", fallbackReason);
         } else if (!rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH)) {
-            log.warn("Gemini Ask router skipped: shared Gemini rate limit exceeded");
+            fallbackReason = "rate_limited";
+            log.warn("Gemini Ask router skipped reason={}", fallbackReason);
         } else {
             try {
                 String escaped = objectMapper.writeValueAsString(question);
                 String prompt = "Route this question:\n<question>\n" + escaped + "\n</question>";
                 String json = geminiClient.generateJson(ROUTER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
-                JsonNode node = objectMapper.readTree(json);
+                JsonNode node;
+                try {
+                    node = objectMapper.readTree(json);
+                } catch (Exception parseEx) {
+                    fallbackReason = "invalid_json";
+                    log.warn("Gemini Ask router returned invalid JSON reason=\"{}\"; falling back to keyword-router",
+                            parseEx.getMessage());
+                    return keywordFallback(question, knownBatters, knownBowlers, fallbackReason);
+                }
+                if (node == null || !node.isObject() || !node.has("tool")) {
+                    fallbackReason = "invalid_json";
+                    log.warn("Gemini Ask router returned JSON missing 'tool'; falling back to keyword-router");
+                    return keywordFallback(question, knownBatters, knownBowlers, fallbackReason);
+                }
                 String tool = node.path("tool").asText("unsupported").trim();
                 JsonNode argsNode = node.path("args");
                 Map<String, Object> args = new HashMap<>();
@@ -229,14 +272,31 @@ public class AskService {
                     });
                 }
                 if (TOOL_WHITELIST.contains(tool)) {
-                    return new RouteResult(new ToolCall(tool, args), "llm-router");
+                    return new RouteResult(new ToolCall(tool, args), null, "llm-router", "ok");
                 }
-                log.warn("Gemini Ask router returned non-whitelisted tool '{}'; falling back to keyword router", tool);
+                fallbackReason = "non_whitelisted_tool";
+                log.warn("Gemini Ask router returned non-whitelisted tool '{}'; falling back to keyword-router", tool);
             } catch (Exception ex) {
-                log.warn("Gemini Ask router failed reason=\"{}\"; falling back to keyword router", ex.getMessage());
+                fallbackReason = "gemini_error";
+                log.warn("Gemini Ask router failed reason=\"{}\"; falling back to keyword-router", ex.getMessage());
             }
         }
-        return new RouteResult(keywordRoute(question, knownBatters, knownBowlers), "keyword-router");
+        return keywordFallback(question, knownBatters, knownBowlers, fallbackReason);
+    }
+
+    private RouteResult keywordFallback(String question, List<String> knownBatters,
+                                        List<String> knownBowlers, String reason) {
+        // Support two-part compound questions split by " and " / ";" / " also ".
+        String[] parts = question.split("(?i)\\s+(?:and|also)\\s+|;");
+        if (parts.length == 2) {
+            ToolCall c1 = keywordRoute(parts[0].trim(), knownBatters, knownBowlers);
+            ToolCall c2 = keywordRoute(parts[1].trim(), knownBatters, knownBowlers);
+            if (!"unsupported".equals(c1.tool()) && !"unsupported".equals(c2.tool())
+                    && !c1.tool().equals(c2.tool())) {
+                return new RouteResult(c1, c2, "keyword-router", reason);
+            }
+        }
+        return new RouteResult(keywordRoute(question, knownBatters, knownBowlers), null, "keyword-router", reason);
     }
 
     ToolCall keywordRoute(String question) {
@@ -249,14 +309,22 @@ public class AskService {
             return new ToolCall("unsupported", Map.of());
         }
 
-        // Check specific over / last-N patterns first.
+        // Check specific human over ordinals/numbers -> convert 1-based human input to 0-indexed storage.
+        Matcher wordOrdinal = WORD_ORDINAL_OVER_PATTERN.matcher(normalized);
+        if (wordOrdinal.find()) {
+            int humanOver = WORD_ORDINALS.get(wordOrdinal.group(1));
+            return new ToolCall("runs_in_over", Map.of("over", Math.max(0, humanOver - 1)));
+        }
         Matcher overMatch = OVER_NUMBER_PATTERN.matcher(normalized);
         if (overMatch.find()) {
-            return new ToolCall("runs_in_over", Map.of("over", Integer.parseInt(overMatch.group(1))));
+            int parsed = Integer.parseInt(overMatch.group(1));
+            int overIdx = parsed <= 0 ? 0 : parsed - 1;
+            return new ToolCall("runs_in_over", Map.of("over", overIdx));
         }
         Matcher ordinalOver = ORDINAL_OVER_PATTERN.matcher(normalized);
         if (ordinalOver.find()) {
-            return new ToolCall("runs_in_over", Map.of("over", Integer.parseInt(ordinalOver.group(1))));
+            int humanOver = Integer.parseInt(ordinalOver.group(1));
+            return new ToolCall("runs_in_over", Map.of("over", Math.max(0, humanOver - 1)));
         }
         Matcher lastN = LAST_N_PATTERN.matcher(normalized);
         if (lastN.find()) {
@@ -357,6 +425,12 @@ public class AskService {
         if (matchedBowler.isPresent()) {
             return new ToolCall("bowler_figures", Map.of("name", matchedBowler.get()));
         }
+        // Ambiguous surname match (two or more players share the token) -> ask which one cleanly.
+        Optional<String> ambiguousToken = findAmbiguousPlayerToken(normalized, asksBowling ? knownBowlers : knownBatters);
+        if (ambiguousToken.isPresent()) {
+            return new ToolCall(asksBowling ? "bowler_figures" : "batter_runs",
+                    Map.of("name", ambiguousToken.get()));
+        }
 
         // Explicit player phrasing even if player is NOT in this match (so we give a clear recorded-data refusal).
         Matcher explicitBowler = Pattern.compile("([a-z]+(?:\\s+[a-z]+)?)\\s+(?:bowling\\s+)?figures").matcher(normalized);
@@ -435,6 +509,20 @@ public class AskService {
         return matched.size() == 1 ? Optional.of(matched.get(0)) : Optional.empty();
     }
 
+    private Optional<String> findAmbiguousPlayerToken(String normalizedQuestion, List<String> players) {
+        Set<String> qTokens = new HashSet<>(Arrays.asList(normalizedQuestion.split("\\s+")));
+        for (String token : qTokens) {
+            if (token.length() < 3 || IGNORED_PLAYER_TOKENS.contains(token)) continue;
+            long count = players.stream()
+                    .filter(p -> Arrays.asList(normalizeQuestion(p).split("\\s+")).contains(token))
+                    .count();
+            if (count > 1) {
+                return Optional.of(token);
+            }
+        }
+        return Optional.empty();
+    }
+
     private ToolResult executeTool(ToolCall call, Match match, int gameNumber, int innings, List<Ball> balls) {
         if (balls.isEmpty()) {
             String msg = "No balls have been bowled yet in Innings " + innings + ".";
@@ -505,14 +593,14 @@ public class AskService {
                 int maxRuns = runsByOver.values().stream().mapToInt(Integer::intValue).max().orElse(0);
                 List<Integer> tiedOvers = runsByOver.entrySet().stream()
                         .filter(e -> e.getValue() == maxRuns)
-                        .map(Map.Entry::getKey)
+                        .map(e -> e.getKey() + 1)
                         .toList();
                 baseNums.add(String.valueOf(maxRuns));
                 tiedOvers.forEach(o -> baseNums.add(String.valueOf(o)));
                 String oversText = tiedOvers.stream().map(String::valueOf).collect(Collectors.joining(", "));
                 String ans = tiedOvers.size() > 1
-                        ? String.format("In Innings %d, the highest-scoring overs are tied: over %s with %d runs each.", innings, oversText, maxRuns)
-                        : String.format("In Innings %d, the highest-scoring over is over %s with %d runs.", innings, oversText, maxRuns);
+                        ? String.format("In Innings %d, the highest-scoring overs are tied: Over %s with %d runs each.", innings, oversText, maxRuns)
+                        : String.format("In Innings %d, the highest-scoring over is Over %s with %d runs.", innings, oversText, maxRuns);
                 yield ToolResult.simple(ans, Map.of(
                         "innings", innings, "overs", tiedOvers, "runs", maxRuns, "tied", tiedOvers.size() > 1),
                         baseNums, baseNames);
@@ -611,21 +699,22 @@ public class AskService {
                 if (!(overArg instanceof Number overNum)) {
                     yield ToolResult.unsupportedResult();
                 }
-                int over = overNum.intValue();
+                int over = Math.max(0, overNum.intValue());
+                int displayOver = over + 1;
                 List<Ball> overBalls = balls.stream().filter(b -> b.getOverNumber() == over).toList();
-                baseNums.add(String.valueOf(over));
+                baseNums.add(String.valueOf(displayOver));
                 if (overBalls.isEmpty()) {
-                    String ans = String.format("No deliveries recorded yet for over %d in Innings %d.", over, innings);
-                    yield ToolResult.simple(ans, Map.of("innings", innings, "over", over, "balls", 0),
+                    String ans = String.format("No deliveries recorded yet for Over %d in Innings %d.", displayOver, innings);
+                    yield ToolResult.simple(ans, Map.of("innings", innings, "over", displayOver, "balls", 0),
                             baseNums, baseNames);
                 }
                 int runs = overBalls.stream().mapToInt(Ball::totalRuns).sum();
                 int wickets = (int) overBalls.stream().filter(Ball::isWicket).count();
                 Collections.addAll(baseNums, String.valueOf(runs), String.valueOf(wickets), String.valueOf(overBalls.size()));
-                String ans = String.format("In Innings %d, over %d yielded %d runs and %d wicket(s) from %d deliveries.",
-                        innings, over, runs, wickets, overBalls.size());
+                String ans = String.format("In Innings %d, Over %d yielded %d runs and %d wicket(s) from %d deliveries.",
+                        innings, displayOver, runs, wickets, overBalls.size());
                 yield ToolResult.simple(ans, Map.of(
-                        "innings", innings, "over", over, "runs", runs, "wickets", wickets,
+                        "innings", innings, "over", displayOver, "runs", runs, "wickets", wickets,
                         "deliveries", overBalls.size()), baseNums, baseNames);
             }
             case "last_n_balls" -> {
@@ -656,6 +745,13 @@ public class AskService {
                     yield ToolResult.unsupportedResult();
                 }
                 List<String> batters = balls.stream().map(Ball::getBatter).distinct().toList();
+                List<String> ambiguous = findAllMatches(queryName, batters);
+                if (ambiguous.size() > 1) {
+                    baseNames.addAll(ambiguous);
+                    String ans = String.format("Multiple players match in Innings %d: %s. Please ask using the full name.",
+                            innings, String.join(", ", ambiguous));
+                    yield ToolResult.simple(ans, Map.of("innings", innings, "matches", ambiguous), baseNums, baseNames);
+                }
                 Optional<String> matched = matchPlayerName(queryName, batters);
                 if (matched.isEmpty()) {
                     yield ToolResult.unsupportedResult();
@@ -681,6 +777,13 @@ public class AskService {
                     yield ToolResult.unsupportedResult();
                 }
                 List<String> bowlers = balls.stream().map(Ball::getBowler).distinct().toList();
+                List<String> ambiguous = findAllMatches(queryName, bowlers);
+                if (ambiguous.size() > 1) {
+                    baseNames.addAll(ambiguous);
+                    String ans = String.format("Multiple players match in Innings %d: %s. Please ask using the full name.",
+                            innings, String.join(", ", ambiguous));
+                    yield ToolResult.simple(ans, Map.of("innings", innings, "matches", ambiguous), baseNums, baseNames);
+                }
                 Optional<String> matched = matchPlayerName(queryName, bowlers);
                 if (matched.isEmpty()) {
                     yield ToolResult.unsupportedResult();
@@ -751,6 +854,16 @@ public class AskService {
         };
     }
 
+    private List<String> findAllMatches(String query, List<String> players) {
+        String needle = normalizeQuestion(query);
+        if (needle.isEmpty()) {
+            return List.of();
+        }
+        return players.stream()
+                .filter(p -> normalizeQuestion(p).contains(needle))
+                .toList();
+    }
+
     private Optional<String> matchPlayerName(String query, List<String> players) {
         String needle = normalizeQuestion(query);
         if (needle.isEmpty()) {
@@ -793,7 +906,7 @@ public class AskService {
 
     public record AskOutcome(String answer, String path, String tool) {}
 
-    private record RouteResult(ToolCall call, String path) {}
+    private record RouteResult(ToolCall call, ToolCall secondaryCall, String path, String reason) {}
 
     public record ToolCall(String tool, Map<String, Object> args) {}
 
