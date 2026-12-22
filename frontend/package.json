@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && node scripts/build.mjs",
     "preview": "vite preview",
     "test": "esbuild src/utils/matchStats.test.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/matchStats.test.mjs && node node_modules/.cache/matchStats.test.mjs"
   },
