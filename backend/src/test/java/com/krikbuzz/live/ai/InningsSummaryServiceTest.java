@@ -6,9 +6,14 @@ import com.krikbuzz.live.ws.MatchHub;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -56,13 +61,13 @@ class InningsSummaryServiceTest {
         when(ballRepository.findInningsTotals("demo", 1, 1)).thenReturn(totals);
 
         BallRepository.BatterSummaryRow b1 = mock(BallRepository.BatterSummaryRow.class);
-        when(b1.getPlayer()).thenReturn("Virat Kohli");
+        when(b1.getPlayer()).thenReturn("Aarav Mehta");
         when(b1.getRuns()).thenReturn(68L);
         when(b1.getBalls()).thenReturn(42L);
         when(ballRepository.findBatterSummaries("demo", 1, 1)).thenReturn(List.of(b1));
 
         BallRepository.BowlerSummaryRow bo1 = mock(BallRepository.BowlerSummaryRow.class);
-        when(bo1.getPlayer()).thenReturn("Pat Cummins");
+        when(bo1.getPlayer()).thenReturn("Dylan Cole");
         when(bo1.getWickets()).thenReturn(3L);
         when(bo1.getRunsConceded()).thenReturn(28L);
         when(bo1.getLegalBalls()).thenReturn(24L);
@@ -81,8 +86,8 @@ class InningsSummaryServiceTest {
         when(geminiClient.generateJson(anyString(), anyString(), any())).thenReturn("""
                 {"highlights": [
                   "Innings 1 finished on 165/6 in 20.0 overs with 14 fours and 7 sixes.",
-                  "Virat Kohli top scored with 68 runs from 42 balls.",
-                  "Pat Cummins took 3/28 while over 18 produced 21 runs."
+                  "Aarav Mehta top scored with 68 runs from 42 balls.",
+                  "Dylan Cole took 3/28 while over 19 produced 21 runs."
                 ]}
                 """);
 
@@ -94,7 +99,7 @@ class InningsSummaryServiceTest {
         ArgumentCaptor<String> jsonCap = ArgumentCaptor.forClass(String.class);
         verify(matchHub).broadcast(eq("demo"), jsonCap.capture());
         assertTrue(jsonCap.getValue().contains("\"type\":\"innings_summary\""));
-        assertTrue(jsonCap.getValue().contains("Virat Kohli"));
+        assertTrue(jsonCap.getValue().contains("Aarav Mehta"));
         verify(summaryRepository).save(any(InningsSummary.class));
     }
 
@@ -105,8 +110,8 @@ class InningsSummaryServiceTest {
         when(geminiClient.generateJson(anyString(), anyString(), any())).thenReturn("""
                 {"highlights": [
                   "Innings 1 finished on 165/6 in 20.0 overs.",
-                  "Virat Kohli hit a blistering 99 runs.",
-                  "Pat Cummins grabbed 3 wickets."
+                  "Aarav Mehta hit a blistering 99 runs.",
+                  "Dylan Cole grabbed 3 wickets."
                 ]}
                 """);
 
@@ -125,16 +130,16 @@ class InningsSummaryServiceTest {
         when(geminiClient.generateJson(anyString(), anyString(), any())).thenReturn("""
                 {"highlights": [
                   "Innings 1 ended at 165/6 in 20.0 overs.",
-                  "Rohit Sharma smashed 68 runs.",
-                  "Pat Cummins claimed 3/28."
+                  "Ethan Brooks smashed 68 runs.",
+                  "Dylan Cole claimed 3/28."
                 ]}
                 """);
 
         Optional<InningsSummaryService.InningsSummaryDto> res = service.generateAndBroadcast("demo", 1, 1);
         assertTrue(res.isPresent());
         assertEquals("template", res.get().source());
-        assertFalse(String.join(" ", res.get().highlights()).contains("Rohit"));
-        assertTrue(String.join(" ", res.get().highlights()).contains("Virat Kohli"));
+        assertFalse(String.join(" ", res.get().highlights()).contains("Ethan"));
+        assertTrue(String.join(" ", res.get().highlights()).contains("Aarav Mehta"));
     }
 
     @Test
@@ -144,7 +149,7 @@ class InningsSummaryServiceTest {
         when(geminiClient.generateJson(anyString(), anyString(), any())).thenReturn("""
                 {"highlights": [
                   "Innings 1 ended at 165/6.",
-                  "Virat Kohli scored 68."
+                  "Aarav Mehta scored 68."
                 ]}
                 """);
 
@@ -155,7 +160,7 @@ class InningsSummaryServiceTest {
     }
 
     @Test
-    void fallsBackToTemplatesWhenGeminiThrowsOrKeyMissing() throws Exception {
+    void fallsBackToTemplatesWhenGeminiThrowsOrKeyMissingAndUsesHumanOverNumber() throws Exception {
         stubTypicalInningsFacts();
         when(geminiClient.isConfigured()).thenReturn(true);
         when(geminiClient.generateJson(anyString(), anyString(), any())).thenThrow(new RuntimeException("timeout"));
@@ -166,6 +171,20 @@ class InningsSummaryServiceTest {
         assertEquals(3, res.get().highlights().size());
         assertTrue(res.get().highlights().get(0).contains("165/6"));
         assertTrue(res.get().highlights().get(0).contains("9 extras (6 wides, 3 no-balls)"));
+        assertTrue(res.get().highlights().get(2).contains("over 19 with 21 runs"),
+                "Expected 1-indexed over 19 for 0-indexed overNumber=18, got: " + res.get().highlights().get(2));
+    }
+
+    @Test
+    void fallsBackToTemplatesWhenRateLimitedWithoutCallingGemini() throws Exception {
+        stubTypicalInningsFacts();
+        when(geminiClient.isConfigured()).thenReturn(true);
+        when(rateLimiter.tryAcquire(GeminiRateLimiter.Priority.LOW)).thenReturn(false);
+
+        Optional<InningsSummaryService.InningsSummaryDto> res = service.generateAndBroadcast("demo", 1, 1);
+        assertTrue(res.isPresent());
+        assertEquals("template", res.get().source());
+        verify(geminiClient, never()).generateJson(anyString(), anyString(), any());
     }
 
     @Test
@@ -176,6 +195,18 @@ class InningsSummaryServiceTest {
         assertTrue(res.isEmpty());
         verify(ballRepository, never()).findInningsTotals(anyString(), anyInt(), anyInt());
         verify(summaryRepository, never()).save(any());
+        verify(matchHub, never()).broadcast(anyString(), anyString());
+    }
+
+    @Test
+    void skipsBroadcastWhenConcurrentSaveHitsUniqueConstraint() {
+        stubTypicalInningsFacts();
+        when(geminiClient.isConfigured()).thenReturn(false);
+        when(summaryRepository.save(any(InningsSummary.class)))
+                .thenThrow(new DataIntegrityViolationException("uq_innings_summary"));
+
+        Optional<InningsSummaryService.InningsSummaryDto> res = service.generateAndBroadcast("demo", 1, 1);
+        assertTrue(res.isEmpty());
         verify(matchHub, never()).broadcast(anyString(), anyString());
     }
 
@@ -197,11 +228,11 @@ class InningsSummaryServiceTest {
         when(geminiClient.isConfigured()).thenReturn(false);
 
         BallRepository.BatterSummaryRow b1 = mock(BallRepository.BatterSummaryRow.class);
-        when(b1.getPlayer()).thenReturn("Virat Kohli");
+        when(b1.getPlayer()).thenReturn("Aarav Mehta");
         when(b1.getRuns()).thenReturn(50L);
         when(b1.getBalls()).thenReturn(35L);
         BallRepository.BatterSummaryRow b2 = mock(BallRepository.BatterSummaryRow.class);
-        when(b2.getPlayer()).thenReturn("Shubman Gill");
+        when(b2.getPlayer()).thenReturn("Rohan Deshmukh");
         when(b2.getRuns()).thenReturn(50L);
         when(b2.getBalls()).thenReturn(38L);
         when(ballRepository.findBatterSummaries("demo", 1, 1)).thenReturn(List.of(b1, b2));
@@ -210,7 +241,42 @@ class InningsSummaryServiceTest {
         assertTrue(res.isPresent());
         String line2 = res.get().highlights().get(1);
         assertTrue(line2.contains("tied on 50 runs"));
-        assertTrue(line2.contains("Virat Kohli"));
-        assertTrue(line2.contains("Shubman Gill"));
+        assertTrue(line2.contains("Aarav Mehta"));
+        assertTrue(line2.contains("Rohan Deshmukh"));
+    }
+
+    @Test
+    void enqueueRunsAsynchronouslyAndSwallowsRejection() {
+        AtomicBoolean dispatched = new AtomicBoolean(false);
+        Executor capturing = cmd -> dispatched.set(true);
+        InningsSummaryService asyncService = new InningsSummaryService(
+                ballRepository, summaryRepository, geminiClient, rateLimiter, matchHub, objectMapper, capturing
+        );
+        asyncService.enqueue("demo", 1, 1);
+        assertTrue(dispatched.get());
+        verifyNoInteractions(summaryRepository, matchHub);
+
+        Executor rejecting = cmd -> { throw new RejectedExecutionException("queue full"); };
+        InningsSummaryService rejectingService = new InningsSummaryService(
+                ballRepository, summaryRepository, geminiClient, rateLimiter, matchHub, objectMapper, rejecting
+        );
+        assertDoesNotThrow(() -> rejectingService.enqueue("demo", 1, 1));
+    }
+
+    @Test
+    void getSummariesParsesStoredHighlightArray() {
+        InningsSummary row = new InningsSummary(
+                "demo", 2, 1,
+                "[\"Line 1\",\"Line 2\",\"Line 3\"]",
+                Instant.parse("2026-12-22T12:00:00Z")
+        );
+        when(summaryRepository.findByMatchIdOrderByGameNumberDescInningsDesc("demo"))
+                .thenReturn(List.of(row));
+
+        List<InningsSummaryService.InningsSummaryDto> list = service.getSummaries("demo");
+        assertEquals(1, list.size());
+        assertEquals(2, list.get(0).gameNumber());
+        assertEquals(1, list.get(0).innings());
+        assertEquals(List.of("Line 1", "Line 2", "Line 3"), list.get(0).highlights());
     }
 }

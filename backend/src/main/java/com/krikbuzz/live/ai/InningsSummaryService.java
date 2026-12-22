@@ -291,7 +291,7 @@ public class InningsSummaryService {
         if (f.bestBowler() != null && f.highestOver() != null) {
             h3 = String.format("%s was the pick of the bowlers with %d/%d (%s ov); highest-scoring over was over %d with %d runs.",
                     f.bestBowler(), f.bestBowlerWickets(), f.bestBowlerRuns(), f.bestBowlerOvers(),
-                    f.highestOver(), f.highestOverRuns());
+                    f.highestOver() + 1, f.highestOverRuns());
         } else if (f.bestBowler() != null) {
             h3 = String.format("%s led the bowling with %d/%d (%s ov).",
                     f.bestBowler(), f.bestBowlerWickets(), f.bestBowlerRuns(), f.bestBowlerOvers());
