@@ -183,7 +183,7 @@ export function ScoreboardHeader({
           <div className="hidden md:block">
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3 lg:gap-5">
               {/* Team A color block */}
-              <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-line bg-cardSubtle/75 pr-3">
+              <div className="kb-team-glass-a flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-line pr-3">
                 <div className="flex h-full w-2.5 shrink-0 bg-[#1e6bff]" aria-hidden="true" />
                 <TeamCrest name={teamA} variant="a" size={42} />
                 <div className="min-w-0 py-2">
@@ -217,7 +217,7 @@ export function ScoreboardHeader({
               </div>
 
               {/* Team B color block */}
-              <div className="flex min-w-0 items-center justify-end gap-3 overflow-hidden rounded-xl border border-line bg-cardSubtle/75 pl-3 text-right">
+              <div className="kb-team-glass-b flex min-w-0 items-center justify-end gap-3 overflow-hidden rounded-xl border border-line pl-3 text-right">
                 <div className="min-w-0 py-2">
                   <p className="kb-display truncate text-xl text-fg lg:text-2xl">{teamB}</p>
                   {battingTeam === teamB && (

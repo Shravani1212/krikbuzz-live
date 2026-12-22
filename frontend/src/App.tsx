@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { AmbientStadiumVideo } from './components/AmbientStadiumVideo';
 import { AskChatbotWidget } from './components/AskChatbotWidget';
 import { AuthModal } from './components/AuthModal';
 import { ChatTab } from './components/ChatTab';
@@ -173,7 +174,9 @@ export function App() {
   }, [latestLiveSeq, balls, scoreboard.runs, scoreboard.wickets, scoreboard.overs]);
 
   return (
-    <div className="kb-theme-transition relative flex min-h-screen w-full flex-col text-fg">
+    <div className="kb-theme-transition relative isolate flex min-h-screen w-full flex-col text-fg">
+      <AmbientStadiumVideo />
+      <div className="relative z-10 flex min-h-screen w-full flex-col">
       <a
         href="#main-content"
         className="sr-only fixed left-3 top-3 z-50 rounded-lg bg-[#b8f32b] px-3 py-2 text-sm font-extrabold text-[#0a0f1f] shadow-card focus:not-sr-only"
@@ -320,8 +323,23 @@ export function App() {
             <ThemeToggle />
             {user ? (
               <>
-                <span className="hidden max-w-[140px] truncate text-xs font-semibold text-muted sm:inline">
-                  {user.name}
+                <span className="hidden items-center gap-2 rounded-full border border-line bg-card py-1 pl-1.5 pr-2.5 text-xs font-bold text-fg shadow-soft sm:inline-flex">
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1e6bff] text-[10px] font-extrabold uppercase text-white"
+                    aria-hidden="true"
+                  >
+                    {user.name.trim().slice(0, 2)}
+                  </span>
+                  <span className="max-w-[110px] truncate">{user.name}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${
+                      user.role === 'admin'
+                        ? 'bg-[#ffc21a] text-[#0a0f1f]'
+                        : 'bg-cardSubtle text-muted'
+                    }`}
+                  >
+                    {user.role}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -388,8 +406,37 @@ export function App() {
       {/* Full-width responsive two-column grid on desktop (65% / 35%), single column on mobile */}
       <main id="main-content" tabIndex={-1} className="w-full flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-5">
         <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-          {/* LEFT / MAIN COLUMN (~65% on desktop): This Over + Innings Summary + Tabs + Active Panel */}
+          {/* LEFT / MAIN COLUMN (~65% on desktop): Guest banner (when signed out) + This Over + Innings Summary + Tabs + Active Panel */}
           <div className="flex w-full min-w-0 flex-col gap-4">
+            {!user && (
+              <div className="kb-card flex flex-wrap items-center justify-between gap-3 rounded-card border-l-[5px] border-l-[#1e6bff] px-4 py-3">
+                <div className="min-w-0">
+                  <p className="kb-display text-sm text-fg sm:text-base">
+                    Watching as Guest
+                  </p>
+                  <p className="text-xs text-muted">
+                    Sign in to predict overs, appear on the leaderboard, and join live chat.
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAuthModal('login')}
+                    className="rounded-full border border-line bg-cardSubtle px-3.5 py-1.5 text-xs font-bold text-fg transition hover:border-primaryFrom"
+                  >
+                    Log in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModal('signup')}
+                    className="kb-btn-primary rounded-full px-3.5 py-1.5 text-xs font-extrabold"
+                  >
+                    Join Free →
+                  </button>
+                </div>
+              </div>
+            )}
+
             <ThisOverBar inningsBalls={inningsBalls} />
 
             <InningsSummaryCard summaries={summaries} gameNumber={match?.gameNumber ?? 1} />
@@ -540,6 +587,7 @@ export function App() {
           onClose={() => setAuthModal(null)}
         />
       )}
+      </div>
     </div>
   );
 }
