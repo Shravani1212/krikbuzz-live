@@ -15,23 +15,25 @@ export function getBallChipMeta(ball: BallDto): {
   label: string;
   style: CSSProperties;
   accentColor: string;
+  cardBg?: string;
   extraClass: string;
   ariaLabel: string;
 } {
   if (ball.wicket) {
     return {
       label: 'W',
-      style: { backgroundColor: 'var(--accent-red-strong)', color: '#ffffff', borderColor: 'var(--accent-red)' },
-      accentColor: 'var(--accent-red)',
-      extraClass: '',
+      style: { backgroundColor: '#d91f26', color: '#ffffff', borderColor: '#ff3b3b' },
+      accentColor: '#ff3b3b',
+      cardBg: 'var(--tint-wicket)',
+      extraClass: 'shadow-glowRed',
       ariaLabel: `Wicket${ball.wicketType ? `, ${ball.wicketType}` : ''}`,
     };
   }
   if (ball.extraType === 'WIDE') {
     return {
       label: 'Wd',
-      style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
-      accentColor: 'var(--accent-amber)',
+      style: { backgroundColor: '#ffc21a', color: '#0a0f1f', borderColor: '#ffc21a' },
+      accentColor: '#ffc21a',
       extraClass: '',
       ariaLabel: `Wide, ${ball.totalRuns} extra runs`,
     };
@@ -39,8 +41,8 @@ export function getBallChipMeta(ball: BallDto): {
   if (ball.extraType === 'NO_BALL') {
     return {
       label: 'Nb',
-      style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
-      accentColor: 'var(--accent-amber)',
+      style: { backgroundColor: '#ffc21a', color: '#0a0f1f', borderColor: '#ffc21a' },
+      accentColor: '#ffc21a',
       extraClass: '',
       ariaLabel: `No ball, ${ball.totalRuns} total runs`,
     };
@@ -48,18 +50,20 @@ export function getBallChipMeta(ball: BallDto): {
   if (ball.runsBatter === 6) {
     return {
       label: '6',
-      style: { backgroundColor: 'var(--accent-green-strong)', color: '#ffffff', borderColor: 'var(--accent-green)' },
-      accentColor: 'var(--accent-green)',
-      extraClass: 'shadow-glowGreen',
+      style: { backgroundColor: '#cf157f', color: '#ffffff', borderColor: '#e11d8f' },
+      accentColor: '#e11d8f',
+      cardBg: 'var(--tint-six)',
+      extraClass: 'shadow-glowMagenta',
       ariaLabel: 'Six runs',
     };
   }
   if (ball.runsBatter === 4) {
     return {
       label: '4',
-      style: { backgroundColor: 'var(--accent-teal-strong)', color: '#ffffff', borderColor: 'var(--accent-teal)' },
-      accentColor: 'var(--accent-teal)',
-      extraClass: '',
+      style: { backgroundColor: '#ff7a1a', color: '#0a0f1f', borderColor: '#ff9d52' },
+      accentColor: '#ff7a1a',
+      cardBg: 'var(--tint-four)',
+      extraClass: 'shadow-glowOrange',
       ariaLabel: 'Four runs',
     };
   }
@@ -78,8 +82,8 @@ export function getBallChipMeta(ball: BallDto): {
   }
   return {
     label: String(ball.runsBatter),
-    style: { backgroundColor: 'var(--accent-blue)', color: '#ffffff', borderColor: 'var(--accent-blue)' },
-    accentColor: 'var(--accent-blue)',
+    style: { backgroundColor: '#1e6bff', color: '#ffffff', borderColor: '#60a5fa' },
+    accentColor: '#1e6bff',
     extraClass: '',
     ariaLabel: `${ball.runsBatter} ${ball.runsBatter === 1 ? 'run' : 'runs'}`,
   };
@@ -132,7 +136,7 @@ export function LiveFeed({
         {latestCommentary}
       </div>
 
-      <ol className="w-full space-y-3" aria-label="Ball-by-ball commentary feed">
+      <ol className="w-full space-y-2.5" aria-label="Ball-by-ball commentary feed">
         {ordered.map((ball, idx) => {
           const chip = getBallChipMeta(ball);
           const isNew = latestLiveSeq === ball.seq;
@@ -155,50 +159,41 @@ export function LiveFeed({
               : '';
 
           return (
-            <li key={ball.seq} className="w-full space-y-2.5">
+            <li key={ball.seq} className="w-full space-y-2">
               {showOverDivider && (
                 <div className="flex items-center gap-3 py-1">
-                  <span
-                    className="h-px flex-1"
-                    style={{ backgroundColor: 'var(--accent-indigo)', opacity: 0.45 }}
-                    aria-hidden="true"
-                  />
-                  <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--accent-indigo)]/40 bg-card px-3 py-1 text-xs font-bold shadow-soft">
-                    <span className="text-[var(--accent-indigo)] dark:text-[#7dd3fc] tabular-nums">
-                      Over {ball.over}:
-                    </span>
+                  <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                  <h3 className="kb-heading-slash kb-display shrink-0 rounded-md border border-line bg-card px-3 py-1 text-sm text-fg">
+                    Over {ball.over}
                     {summary && (
-                      <span className="tabular-nums text-fg">
-                        {summary.runs} {summary.runs === 1 ? 'run' : 'runs'}, {summary.wickets}{' '}
-                        {summary.wickets === 1 ? 'wicket' : 'wickets'}
+                      <span className="ml-2 text-xs text-muted">
+                        {summary.runs} {summary.runs === 1 ? 'run' : 'runs'} · {summary.wickets}{' '}
+                        {summary.wickets === 1 ? 'wkt' : 'wkts'}
                       </span>
                     )}
-                  </div>
-                  <span
-                    className="h-px flex-1"
-                    style={{ backgroundColor: 'var(--accent-indigo)', opacity: 0.45 }}
-                    aria-hidden="true"
-                  />
+                  </h3>
+                  <span className="h-px flex-1 bg-line" aria-hidden="true" />
                 </div>
               )}
 
               <article
-                style={{ borderLeftColor: chip.accentColor }}
-                className={`kb-card flex w-full min-w-0 items-start gap-3.5 rounded-card border-l-4 p-3.5 sm:p-4 ${
-                  ball.wicket ? 'bg-[var(--accent-red-soft)]/35' : ''
-                } ${cardAnimation}`}
+                style={{
+                  borderLeftColor: chip.accentColor,
+                  backgroundColor: chip.cardBg ?? undefined,
+                }}
+                className={`kb-card flex w-full min-w-0 items-start gap-3 rounded-card border-l-[5px] p-3.5 sm:p-4 ${cardAnimation}`}
               >
                 <div className="flex shrink-0 flex-col items-center gap-1">
                   <span
                     style={chip.style}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border text-sm font-extrabold tabular-nums sm:h-10 sm:w-10 ${chip.extraClass} ${
+                    className={`kb-display flex h-11 w-11 items-center justify-center rounded-lg border text-xl leading-none tabular-nums not-italic sm:h-12 sm:w-12 sm:text-2xl ${chip.extraClass} ${
                       isNew && !hidden ? 'kb-chip-pop' : ''
                     }`}
                     aria-label={chip.ariaLabel}
                   >
                     {chip.label}
                   </span>
-                  <span className="tabular-nums text-[11px] font-semibold text-muted">
+                  <span className="kb-display tabular-nums text-xs text-muted">
                     {ball.over}.{ball.ballInOver}
                   </span>
                 </div>
@@ -212,7 +207,7 @@ export function LiveFeed({
                       #{ball.seq}
                     </span>
                   </div>
-                  <p className="mt-1 break-words text-sm leading-relaxed text-muted">
+                  <p className="mt-1 break-words text-sm leading-relaxed text-fg/85">
                     {ball.commentary ??
                       (ball.wicket
                         ? `Wicket! ${ball.batter} out (${ball.wicketType ?? 'out'}).`
@@ -222,13 +217,13 @@ export function LiveFeed({
 
                 {(ball.wicket || isFour || isSix) && (
                   <div
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl p-1 shadow-soft sm:h-12 sm:w-12"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg p-1 shadow-soft sm:h-12 sm:w-12"
                     style={{
                       background: ball.wicket
-                        ? 'linear-gradient(135deg, #b91c1c 0%, #dc2626 100%)'
+                        ? 'linear-gradient(135deg, #a31018 0%, #ff3b3b 100%)'
                         : isSix
-                          ? 'linear-gradient(135deg, #377620 0%, #4d9f2f 100%)'
-                          : 'linear-gradient(135deg, #0b7285 0%, #0e8fa6 100%)',
+                          ? 'linear-gradient(135deg, #9d1164 0%, #e11d8f 100%)'
+                          : 'linear-gradient(135deg, #d95d04 0%, #ff7a1a 100%)',
                     }}
                     aria-hidden="true"
                   >

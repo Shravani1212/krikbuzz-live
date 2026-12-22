@@ -86,18 +86,18 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
           className="kb-card kb-panel-in fixed bottom-20 right-3 z-40 flex h-[min(70vh,520px)] w-[calc(100vw-24px)] max-w-[390px] flex-col overflow-hidden rounded-panel sm:bottom-24 sm:right-6"
         >
           <div
-            className="flex items-center justify-between gap-2 px-4 py-3 text-white"
-            style={{ background: 'linear-gradient(135deg, var(--btn-from) 0%, var(--btn-to) 100%)' }}
+            className="flex items-center justify-between gap-2 px-4 py-3 text-[#0a0f1f]"
+            style={{ backgroundColor: '#b8f32b' }}
           >
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20" aria-hidden="true">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0a0f1f]/12" aria-hidden="true">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
               </span>
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-extrabold leading-tight">Ask the Match</h2>
-                <p className="truncate text-[11px] font-medium text-white/90">
+                <h2 className="kb-display truncate text-lg leading-tight">Ask the Match</h2>
+                <p className="truncate text-[11px] font-semibold text-[#0a0f1f]/80">
                   Grounded in live match data
                 </p>
               </div>
@@ -106,7 +106,7 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close Ask chatbot"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white transition hover:bg-white/25"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0a0f1f]/12 text-sm font-bold text-[#0a0f1f] transition hover:bg-[#0a0f1f]/20"
             >
               ✕
             </button>
@@ -147,8 +147,9 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
 
             {messages.map((m) => (
               <div key={m.id} className="kb-msg-in space-y-1.5">
-                <div className="ml-8 rounded-2xl rounded-br-md px-3 py-2 text-xs font-medium text-white shadow-soft"
-                  style={{ background: 'linear-gradient(135deg, var(--btn-from) 0%, var(--btn-to) 100%)' }}
+                <div
+                  className="ml-8 rounded-2xl rounded-br-md px-3 py-2 text-xs font-semibold text-[#0a0f1f] shadow-soft"
+                  style={{ backgroundColor: '#b8f32b' }}
                 >
                   {m.question}
                 </div>

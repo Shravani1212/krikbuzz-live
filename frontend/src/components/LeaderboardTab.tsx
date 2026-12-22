@@ -12,12 +12,12 @@ interface LeaderboardTabProps {
 }
 
 const ACCENT_RAMP = [
-  'linear-gradient(90deg, var(--accent-magenta), var(--accent-purple))',
-  'linear-gradient(90deg, var(--accent-purple), var(--accent-indigo))',
-  'linear-gradient(90deg, var(--accent-indigo), var(--accent-blue))',
-  'linear-gradient(90deg, var(--accent-blue), var(--accent-teal))',
-  'linear-gradient(90deg, var(--accent-teal), var(--accent-green))',
-  'linear-gradient(90deg, var(--accent-green-strong), var(--accent-green))',
+  'linear-gradient(90deg, #1e6bff, #b8f32b)',
+  'linear-gradient(90deg, #ff7a1a, #ffc21a)',
+  'linear-gradient(90deg, #e11d8f, #ff7a1a)',
+  'linear-gradient(90deg, #1e6bff, #3b82f6)',
+  'linear-gradient(90deg, #ffc21a, #b8f32b)',
+  'linear-gradient(90deg, #ff3b3b, #e11d8f)',
 ];
 
 function getMedal(rank: number): { label: string; style: string } | null {
@@ -105,7 +105,7 @@ export function LeaderboardTab({
                       <p className="truncate text-sm font-bold text-fg">
                         {entry.name}
                         {isMe && (
-                          <span className="ml-2 rounded-full bg-[var(--btn-from)] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                          <span className="ml-2 rounded bg-[#b8f32b] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#0a0f1f]">
                             You
                           </span>
                         )}
@@ -116,7 +116,7 @@ export function LeaderboardTab({
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <span className="text-lg font-extrabold tabular-nums text-fg">
+                    <span className="kb-display text-2xl tabular-nums text-fg">
                       {entry.points}
                     </span>
                     <span className="ml-1 text-[11px] font-semibold text-muted">pts</span>

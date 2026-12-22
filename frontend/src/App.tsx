@@ -6,6 +6,7 @@ import { CricketBall, PitchGraphic } from './components/CricketAssets';
 import { HeroVideoBanner } from './components/HeroVideoBanner';
 import { LeaderboardTab } from './components/LeaderboardTab';
 import { getBallChipMeta, LiveFeed } from './components/LiveFeed';
+import { LiveTicker } from './components/LiveTicker';
 import { MatchCharts } from './components/MatchCharts';
 import { MomentOverlay, type MomentEvent } from './components/MomentOverlay';
 import { PredictTab } from './components/PredictTab';
@@ -131,13 +132,27 @@ export function App() {
 
   return (
     <div className="kb-theme-transition relative flex min-h-screen w-full flex-col text-fg">
-      {/* Subtle ambient corner artwork behind content (no overflow, no clicks) */}
+      {/* Low-opacity decorative bat/ball & stumps SVGs in two corners (hidden on mobile) */}
       <img
-        src="/images/corner-art.svg"
+        src="/images/bat.svg"
         alt=""
         aria-hidden="true"
         draggable={false}
-        className="pointer-events-none fixed bottom-0 left-0 -z-10 w-64 select-none object-contain opacity-[0.16] dark:opacity-[0.2] sm:w-80 lg:w-96"
+        className="pointer-events-none fixed bottom-4 left-2 -z-10 hidden w-20 -rotate-12 select-none object-contain opacity-[0.07] lg:block"
+      />
+      <img
+        src="/images/cricket-ball.svg"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none fixed bottom-6 left-20 -z-10 hidden w-12 select-none object-contain opacity-[0.08] lg:block"
+      />
+      <img
+        src="/images/stumps.svg"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none fixed bottom-2 right-6 -z-10 hidden w-24 select-none object-contain opacity-[0.07] lg:block"
       />
 
       {/* Top full-width brand bar */}
@@ -145,7 +160,7 @@ export function App() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <CricketBall size={26} className="drop-shadow-sm" />
-            <h1 className="kb-brand-gradient truncate text-lg font-extrabold tracking-tight sm:text-2xl">
+            <h1 className="kb-brand-gradient kb-display truncate text-2xl sm:text-3xl">
               Krikbuzz Live
             </h1>
             <svg
@@ -254,7 +269,7 @@ export function App() {
       {/* Featured home page stadium video banner */}
       <HeroVideoBanner match={match} status={status} />
 
-      {/* Full-width sticky scoreboard (compact single row on mobile) */}
+      {/* Full-width sticky scoreboard (hero panel) */}
       <ScoreboardHeader
         match={match}
         inningsBalls={inningsBalls}
@@ -262,6 +277,9 @@ export function App() {
         status={status}
         onRetry={retry}
       />
+
+      {/* Live last-8-balls ticker strip (separate from This Over) */}
+      <LiveTicker balls={inningsBalls} latestLiveSeq={latestLiveSeq} />
 
       {/* Full-width responsive two-column grid on desktop (65% / 35%), single column on mobile */}
       <main className="w-full flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-5">
@@ -289,7 +307,7 @@ export function App() {
                       tabIndex={selected ? 0 : -1}
                       onClick={() => setActiveTab(tab.id)}
                       onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={`flex-1 whitespace-nowrap rounded-xl px-1.5 py-2.5 text-[11px] font-bold transition sm:px-4 sm:text-sm ${
+                      className={`kb-display flex-1 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm transition sm:px-4 sm:text-base ${
                         selected
                           ? 'kb-btn-primary'
                           : 'text-muted hover:bg-cardSubtle hover:text-fg'

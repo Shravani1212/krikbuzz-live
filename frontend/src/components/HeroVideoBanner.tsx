@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ConnectionStatus, MatchDto } from '../types';
-import { CricketBall } from './CricketAssets';
 
 interface HeroVideoBannerProps {
   match: MatchDto | null;
   status: ConnectionStatus;
 }
 
+/**
+ * Slim night-match floodlight strip (max 112px tall) with zero blocking background image.
+ * Video loads lazily with CSS floodlight gradient underneath so first paint is instant.
+ */
 export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(
@@ -32,9 +35,7 @@ export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
       if (document.hidden || reducedMotion || videoFailed) {
         el.pause();
       } else {
-        el.play().catch(() => {
-          // Ignore autoplay restriction errors.
-        });
+        el.play().catch(() => {});
       }
     };
 
@@ -47,60 +48,43 @@ export function HeroVideoBanner({ match, status }: HeroVideoBannerProps) {
   const teamB = match?.teamB ?? 'Team B';
 
   return (
-    <section aria-label="Featured match video" className="w-full px-4 pb-1 pt-2 md:px-6 lg:px-8">
-      <div className="kb-card relative h-[148px] w-full overflow-hidden rounded-panel bg-[#060e1f] sm:h-[180px] lg:h-[210px]">
-        {!videoFailed ? (
+    <section aria-label="Match broadcast strip" className="w-full px-4 pt-2 md:px-6 lg:px-8">
+      <div
+        className="relative h-[78px] w-full overflow-hidden rounded-panel border border-line sm:h-[98px] lg:h-[112px]"
+        style={{
+          background:
+            'radial-gradient(ellipse 50% 90% at 15% 0%, rgba(30,107,255,0.45), transparent 65%), radial-gradient(ellipse 45% 90% at 85% 0%, rgba(184,243,43,0.28), transparent 65%), linear-gradient(110deg, #070d1d 0%, #0f1b38 55%, #070d1d 100%)',
+        }}
+      >
+        {!videoFailed && (
           <video
             ref={videoRef}
             src="/videos/hero-stadium.mp4"
-            poster="/images/stadium-hero.jpg"
             autoPlay={!reducedMotion}
             loop
             muted
             playsInline
             preload="metadata"
             onError={() => setVideoFailed(true)}
-            aria-label="Krikbuzz Live stadium atmosphere video"
-            className="h-full w-full select-none object-cover object-center"
-          />
-        ) : (
-          <img
-            src="/images/stadium-hero.jpg"
-            alt="Krikbuzz Live stadium"
-            draggable={false}
-            className="h-full w-full select-none object-cover object-center"
+            aria-label="Krikbuzz Live stadium atmosphere"
+            className="h-full w-full select-none object-cover object-center opacity-55"
           />
         )}
 
-        {/* Cinematic dark gradient scrim for crisp AA+ overlay text */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050c1a]/88 via-[#061830]/28 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0a0f1f]/90 via-[#0a0f1f]/45 to-[#0a0f1f]/85"
         />
 
-        {/* Overlay match title & live badge */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 sm:p-5">
-          <div className="min-w-0">
-            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#061830]/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  status === 'live' ? 'bg-[#4ade80] animate-pulse' : 'bg-[#fbbf24]'
-                }`}
-                aria-hidden="true"
-              />
-              {status === 'live' ? 'Live Match Centre' : 'Match Centre'}
-            </div>
-            <p className="truncate text-base font-extrabold tracking-tight text-white drop-shadow-sm sm:text-xl lg:text-2xl">
-              <span className="inline-flex items-center gap-2">
-                <CricketBall size={20} className="hidden sm:inline-block" />
-                {teamA} <span className="text-white/75">vs</span> {teamB}
-              </span>
-            </p>
-            <p className="truncate text-[11px] font-medium text-white/85 sm:text-xs">
-              Game #{match?.gameNumber ?? 1} · Innings {match?.currentInnings ?? 1} ·{' '}
-              {match?.oversPerInnings ?? 20} Overs
-            </p>
-          </div>
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-4 sm:px-6">
+          <p className="kb-display truncate text-lg text-[#f4f7ff] sm:text-2xl lg:text-3xl">
+            <span className="text-[#6ea2ff]">{teamA}</span>
+            <span className="mx-2 text-[#8fa0c9]">VS</span>
+            <span className="text-[#ffc21a]">{teamB}</span>
+          </p>
+          <span className="kb-display shrink-0 rounded-md bg-[#b8f32b] px-2.5 py-0.5 text-xs text-[#0a0f1f] sm:text-sm">
+            {status === 'live' ? 'ON AIR' : 'MATCH CENTRE'}
+          </span>
         </div>
       </div>
     </section>

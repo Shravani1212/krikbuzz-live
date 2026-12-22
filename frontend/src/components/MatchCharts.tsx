@@ -2,12 +2,12 @@ import type { BallDto } from '../types';
 import { computeRunsPerOver, computeWormData } from '../utils/matchStats';
 
 const BAR_COLORS = [
-  'var(--accent-magenta)',
-  'var(--accent-purple)',
-  'var(--accent-indigo)',
-  'var(--accent-blue)',
-  'var(--accent-teal)',
-  'var(--accent-green)',
+  '#1e6bff',
+  '#b8f32b',
+  '#ff7a1a',
+  '#e11d8f',
+  '#ffc21a',
+  '#3b82f6',
 ];
 
 export function MatchCharts({
@@ -69,7 +69,7 @@ export function MatchCharts({
       {/* Runs per over bar chart */}
       <div className="kb-card w-full min-w-0 overflow-hidden rounded-card p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-fg">
+          <h3 className="kb-heading-slash kb-display text-sm text-fg">
             Runs per Over (Inn {currentInnings})
           </h3>
           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--accent-red)]">
@@ -149,7 +149,7 @@ export function MatchCharts({
       {/* Cumulative Worm chart */}
       <div className="kb-card w-full min-w-0 overflow-hidden rounded-card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-fg">
+          <h3 className="kb-heading-slash kb-display text-sm text-fg">
             Cumulative Worm
           </h3>
           <div className="flex items-center gap-2.5 text-[10px] font-bold text-muted">

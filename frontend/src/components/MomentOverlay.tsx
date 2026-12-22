@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { playMomentSound } from '../utils/momentSounds';
 
 export type MomentKind = 'FOUR' | 'SIX' | 'WICKET';
@@ -9,38 +9,38 @@ const MOMENT_META: Record<
     image: string;
     eyebrow: string;
     bg: string;
+    text: string;
     border: string;
-    glow: string;
-    particle: string;
-    halo: string;
+    animClass: string;
+    shadow: string;
   }
 > = {
   FOUR: {
     image: '/images/moment-four.svg',
-    eyebrow: 'Boundary!',
-    bg: 'linear-gradient(135deg, #0b7285 0%, #0e8fa6 55%, #06b6d4 100%)',
-    border: 'rgba(165, 243, 252, 0.9)',
-    glow: '0 18px 46px -8px rgba(14, 143, 166, 0.72), 0 0 0 4px rgba(165, 243, 252, 0.28)',
-    particle: '#67e8f9',
-    halo: 'rgba(6, 182, 212, 0.5)',
+    eyebrow: 'Boundary',
+    bg: 'linear-gradient(125deg, #d95d04 0%, #ff7a1a 60%, #ff9d42 100%)',
+    text: '#0a0f1f',
+    border: '#ffd7b0',
+    animClass: 'kb-wipe-four',
+    shadow: '0 18px 42px -10px rgba(255, 122, 26, 0.75)',
   },
   SIX: {
     image: '/images/moment-six.svg',
-    eyebrow: 'Maximum!',
-    bg: 'linear-gradient(135deg, #2b5f18 0%, #4d9f2f 55%, #65a30d 100%)',
-    border: 'rgba(254, 240, 138, 0.95)',
-    glow: '0 20px 52px -8px rgba(77, 159, 47, 0.78), 0 0 0 4px rgba(254, 240, 138, 0.34)',
-    particle: '#fde047',
-    halo: 'rgba(77, 159, 47, 0.55)',
+    eyebrow: 'Maximum',
+    bg: 'linear-gradient(125deg, #9d1164 0%, #e11d8f 55%, #ff47b3 100%)',
+    text: '#ffffff',
+    border: '#ffc2e5',
+    animClass: 'kb-wipe-four',
+    shadow: '0 18px 44px -10px rgba(225, 29, 143, 0.8)',
   },
   WICKET: {
     image: '/images/moment-wicket.svg',
-    eyebrow: 'Out!',
-    bg: 'linear-gradient(135deg, #991b1b 0%, #dc2626 55%, #e11d48 100%)',
-    border: 'rgba(254, 202, 202, 0.95)',
-    glow: '0 20px 50px -8px rgba(220, 38, 38, 0.78), 0 0 0 4px rgba(254, 202, 202, 0.32)',
-    particle: '#fca5a5',
-    halo: 'rgba(220, 38, 38, 0.55)',
+    eyebrow: 'Out',
+    bg: 'linear-gradient(125deg, #a31018 0%, #ff3b3b 65%, #e11d48 100%)',
+    text: '#ffffff',
+    border: '#ffc9c9',
+    animClass: 'kb-wipe-wicket',
+    shadow: '0 18px 44px -10px rgba(255, 59, 59, 0.8)',
   },
 };
 
@@ -50,19 +50,8 @@ export interface MomentEvent {
   subtitle: string;
 }
 
-const DURATION_MS = 1450;
-
-function generateParticles(count: number, seed: number) {
-  const capped = Math.min(40, count);
-  return Array.from({ length: capped }).map((_, i) => {
-    const angle = ((i * 360) / capped + ((seed * 17) % 19)) * (Math.PI / 180);
-    const radius = 68 + ((i * 31 + seed * 13) % 78);
-    const dx = Math.round(Math.cos(angle) * radius);
-    const dy = Math.round(Math.sin(angle) * radius);
-    const size = 6 + ((i * 7) % 7);
-    return { id: i, dx, dy, size };
-  });
-}
+// Strictly under 1.2s
+const DURATION_MS = 1100;
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
@@ -112,10 +101,7 @@ export function MomentOverlay({
   useEffect(() => {
     if (!event || event.seq === lastSeqRef.current) return;
     lastSeqRef.current = event.seq;
-
-    if (hidden) {
-      return;
-    }
+    if (hidden) return;
 
     const play = (next: MomentEvent) => {
       setActive(next);
@@ -135,7 +121,6 @@ export function MomentOverlay({
       }, DURATION_MS);
     };
 
-    // Maximum one moment animation at a time; skip older queued ones if balls arrive quickly.
     if (active) {
       pendingRef.current = event;
     } else {
@@ -145,17 +130,9 @@ export function MomentOverlay({
 
   useEffect(() => {
     return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
   }, []);
-
-  const particles = useMemo(() => {
-    if (!active || reducedMotion) return [];
-    const count = active.kind === 'SIX' ? 38 : active.kind === 'WICKET' ? 28 : 24;
-    return generateParticles(count, active.seq);
-  }, [active, reducedMotion]);
 
   if (!active || hidden) return null;
 
@@ -167,69 +144,37 @@ export function MomentOverlay({
       role="status"
       aria-live="polite"
     >
-      <div className="relative flex max-w-full items-center justify-center">
-        {/* Highlight glow halo (transform + opacity only) */}
-        {!reducedMotion && (
-          <span
-            aria-hidden="true"
-            style={{ backgroundColor: meta.halo }}
-            className="kb-moment-halo absolute -inset-3 rounded-3xl blur-xl"
-          />
-        )}
-
-        {/* Burst particles (strictly <= 40, transform + opacity only) */}
-        {!reducedMotion &&
-          particles.map((p) => {
-            const style = {
-              '--dx': `${p.dx}px`,
-              '--dy': `${p.dy}px`,
-              width: `${p.size}px`,
-              height: `${p.size}px`,
-              backgroundColor: meta.particle,
-            } as CSSProperties;
-            return (
-              <span
-                key={p.id}
-                style={style}
-                className="kb-burst-particle absolute rounded-full opacity-0"
-                aria-hidden="true"
-              />
-            );
-          })}
-
-        <div
-          key={active.seq}
-          style={{
-            background: meta.bg,
-            borderColor: meta.border,
-            boxShadow: meta.glow,
-          }}
-          className={`relative flex items-center gap-3.5 rounded-3xl border-2 px-5 py-2.5 text-white sm:gap-4 sm:px-6 sm:py-3 ${
-            reducedMotion ? '' : 'kb-moment-banner'
-          }`}
-        >
-          <img
-            src={meta.image}
-            alt=""
-            width={64}
-            height={64}
-            draggable={false}
-            aria-hidden="true"
-            className={`h-14 w-14 shrink-0 select-none object-contain drop-shadow-lg sm:h-16 sm:w-16 ${
-              reducedMotion ? '' : 'kb-chip-pop'
-            }`}
-          />
-          <div className="min-w-0 text-left">
-            <span className="inline-block rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
-              {meta.eyebrow}
-            </span>
-            <p className="text-2xl font-black leading-tight tracking-wider drop-shadow-sm sm:text-3xl">
-              {active.kind}!
-            </p>
-            <p className="max-w-[220px] truncate text-xs font-semibold text-white/95 sm:max-w-[280px]">
-              {active.subtitle}
-            </p>
-          </div>
+      <div
+        key={active.seq}
+        style={{
+          background: meta.bg,
+          color: meta.text,
+          borderColor: meta.border,
+          boxShadow: meta.shadow,
+        }}
+        className={`relative flex items-center gap-3.5 rounded-xl border-2 px-5 py-2 sm:gap-4 sm:px-7 sm:py-2.5 ${
+          reducedMotion ? '' : meta.animClass
+        }`}
+      >
+        <img
+          src={meta.image}
+          alt=""
+          width={56}
+          height={56}
+          draggable={false}
+          aria-hidden="true"
+          className="h-12 w-12 shrink-0 select-none object-contain drop-shadow-md sm:h-14 sm:w-14"
+        />
+        <div className="min-w-0 text-left">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-90">
+            {meta.eyebrow}
+          </p>
+          <p className="kb-display text-4xl leading-[0.88] tracking-wide sm:text-5xl">
+            {active.kind}!
+          </p>
+          <p className="max-w-[220px] truncate text-xs font-bold opacity-95 sm:max-w-[280px]">
+            {active.subtitle}
+          </p>
         </div>
       </div>
     </div>

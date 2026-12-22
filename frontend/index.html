@@ -1,25 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/images/cricket-ball.svg" />
-    <title>Krikbuzz Live — Real-Time Cricket Match Centre</title>
+    <title>Krikbuzz Live — High-Energy Broadcast Match Centre</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('krikbuzz_theme_v1');
-          var theme = saved === 'dark' || saved === 'light' ? saved : 'light';
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
           document.documentElement.classList.toggle('dark', theme === 'dark');
           document.documentElement.setAttribute('data-theme', theme);
         } catch (e) {
-          // Ignore storage or matchMedia errors
+          document.documentElement.classList.add('dark');
+          document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
     </script>

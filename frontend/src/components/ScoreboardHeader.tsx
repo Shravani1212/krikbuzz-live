@@ -29,7 +29,7 @@ export function ScoreboardHeader({
   const overProgressPct = Math.min(100, Math.round((scoreboard.legalBalls / totalBallsInInnings) * 100));
 
   const maxRate = Math.max(12, scoreboard.runRate, scoreboard.requiredRunRate ?? 0);
-  const crrWidthPct = Math.min(100, Math.max(6, Math.round((scoreboard.runRate / maxRate) * 100)));
+  const crrWidthPct = Math.min(100, Math.max(scoreboard.runRate > 0 ? 6 : 0, Math.round((scoreboard.runRate / maxRate) * 100)));
   const rrrWidthPct =
     scoreboard.requiredRunRate !== null
       ? Math.min(100, Math.max(6, Math.round((scoreboard.requiredRunRate / maxRate) * 100)))
@@ -37,6 +37,16 @@ export function ScoreboardHeader({
 
   const batters = computeActiveBatters(inningsBalls);
   const bowler = computeCurrentBowlerFigures(inningsBalls);
+
+  const liveBadge =
+    status === 'live' ? (
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded bg-[#b8f32b] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0a0f1f]">
+        <span className="h-2 w-2 rounded-full bg-[#0a0f1f] animate-pulse" aria-hidden="true" />
+        LIVE
+      </span>
+    ) : (
+      <ConnectionPill status={status} />
+    );
 
   return (
     <section
@@ -46,10 +56,10 @@ export function ScoreboardHeader({
       {(status === 'reconnecting' || status === 'offline') && (
         <div
           role="status"
-          className={`mb-2 flex items-center justify-between gap-2 rounded-2xl border px-4 py-1.5 text-xs font-semibold shadow-soft ${
+          className={`mb-2 flex items-center justify-between gap-2 rounded-card border px-4 py-1.5 text-xs font-semibold shadow-soft ${
             status === 'offline'
-              ? 'border-[var(--accent-red)]/40 bg-[var(--accent-red-soft)] text-[var(--accent-red-text)]'
-              : 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] text-[var(--accent-amber-text)]'
+              ? 'border-[#ff3b3b]/50 bg-[var(--accent-red-soft)] text-[var(--accent-red-text)]'
+              : 'border-[#ffc21a]/50 bg-[var(--accent-amber-soft)] text-[var(--accent-amber-text)]'
           }`}
         >
           <span className="truncate">
@@ -60,110 +70,152 @@ export function ScoreboardHeader({
           <button
             type="button"
             onClick={onRetry}
-            className="shrink-0 rounded-lg border border-current/40 px-2.5 py-0.5 text-[11px] font-bold hover:bg-black/5 dark:hover:bg-white/10"
+            className="shrink-0 rounded-md border border-current/40 px-2.5 py-0.5 text-[11px] font-bold hover:bg-black/10"
           >
             Retry
           </button>
         </div>
       )}
 
-      <div className="kb-glass w-full overflow-hidden rounded-card border shadow-card">
-        {/* Compact single-row mobile scoreboard (< 768px) */}
-        <div
-          className="flex items-center justify-between gap-2 px-3.5 py-2.5 md:hidden"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span
-              key={`m-${scoreboard.runs}-${scoreboard.wickets}`}
-              className="kb-score-pop tabular-nums text-2xl font-black tracking-tight text-fg"
-            >
-              {scoreboard.runs}/{scoreboard.wickets}
-            </span>
-            <span className="tabular-nums text-xs font-bold text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
-              {scoreboard.overs}/{oversLimit}
-            </span>
-            <span className="truncate text-[11px] font-semibold tabular-nums text-muted">
-              CRR {scoreboard.runRate.toFixed(1)}
-              {currentInnings === 2 && scoreboard.requiredRunRate !== null
-                ? ` · RRR ${scoreboard.requiredRunRate.toFixed(1)}`
-                : ''}
-            </span>
-          </div>
-          <ConnectionPill status={status} />
-        </div>
-
-        {/* Full broadcast scoreboard (tablet & desktop >= 768px) */}
-        <div className="relative hidden overflow-hidden md:block">
-          {/* Panoramic stadium backdrop with high-contrast scrim */}
-          <img
-            src="/images/stadium-hero.jpg"
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full scale-[1.06] select-none object-cover object-[50%_58%] opacity-30 dark:opacity-35 dark:brightness-90 dark:saturate-110"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/75 via-white/58 to-white/90 dark:from-[#0c1b33]/82 dark:via-[#0c1b33]/65 dark:to-[#0c1b33]/92"
-          />
-          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-line/80 px-5 py-1.5">
-            <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-              <span className="truncate">
-                Innings {currentInnings} · Game #{match?.gameNumber ?? 1} · {oversLimit} Overs
-              </span>
-            </div>
-            <ConnectionPill status={status} />
-          </div>
-
-          <div className="relative z-10 px-5 py-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <TeamCrest name={teamA} variant="a" size={36} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold text-fg">{teamA}</p>
-                  {battingTeam === teamA && (
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
-                      Batting
-                    </p>
-                  )}
-                </div>
+      {/* Broadcast Panel — pure CSS floodlight gradient (zero blocking image) */}
+      <div
+        className="kb-glass w-full overflow-hidden rounded-panel border shadow-card"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 40% 80% at 8% 0%, var(--flood-left), transparent 70%), radial-gradient(ellipse 38% 80% at 92% 0%, var(--flood-right), transparent 70%)',
+        }}
+      >
+        {/* Main broadcast row */}
+        <div className="px-3 pt-2.5 pb-2 md:px-5 md:pt-3 md:pb-2.5">
+          {/* MOBILE (< 768px): compact single hero preserving >= 56px score numerals */}
+          <div className="md:hidden" aria-live="polite" aria-atomic="true">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="h-4 w-1.5 shrink-0 rounded-sm bg-[#1e6bff]" aria-hidden="true" />
+                <span className="kb-display truncate text-base text-fg">{teamA}</span>
               </div>
+              {liveBadge}
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="kb-display truncate text-base text-fg">{teamB}</span>
+                <span className="h-4 w-1.5 shrink-0 rounded-sm bg-[#ffc21a]" aria-hidden="true" />
+              </div>
+            </div>
 
-              <div className="text-center" aria-live="polite" aria-atomic="true">
+            <div className="mt-1.5 flex items-center justify-center">
+              <div className="kb-skew rounded-lg border-2 border-[#b8f32b] bg-[#0a0f1f] px-5 py-1 shadow-soft">
                 <span
-                  key={`d-${scoreboard.runs}-${scoreboard.wickets}`}
-                  className="kb-score-pop tabular-nums text-4xl font-black tracking-tight text-fg lg:text-5xl"
+                  key={`m-${scoreboard.runs}-${scoreboard.wickets}`}
+                  className="kb-unskew kb-display kb-score-pop tabular-nums text-[56px] leading-none text-[#f4f7ff]"
                 >
                   {scoreboard.runs}/{scoreboard.wickets}
                 </span>
-                <p className="tabular-nums text-xs font-bold text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
-                  {scoreboard.overs} / {oversLimit} ov
-                </p>
-              </div>
-
-              <div className="flex min-w-0 items-center justify-end gap-2.5 text-right">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold text-fg">{teamB}</p>
-                  {battingTeam === teamB && (
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-magenta)] dark:text-[#fdba74]">
-                      Batting
-                    </p>
-                  )}
-                </div>
-                <TeamCrest name={teamB} variant="b" size={36} />
               </div>
             </div>
 
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold tabular-nums">
+              <span className="rounded bg-cardSubtle px-2 py-0.5 text-fg border border-line">
+                OV {scoreboard.overs}/{oversLimit}
+              </span>
+              <span className="rounded bg-cardSubtle px-2 py-0.5 text-fg border border-line">
+                CRR {scoreboard.runRate.toFixed(2)}
+              </span>
+              {currentInnings === 2 && scoreboard.target !== null && (
+                <span className="rounded bg-[#ffc21a] px-2 py-0.5 text-[#0a0f1f]">
+                  TGT {scoreboard.target}
+                </span>
+              )}
+              {currentInnings === 2 && scoreboard.requiredRunRate !== null && (
+                <span className="rounded bg-[#e11d8f] px-2 py-0.5 text-white">
+                  RRR {scoreboard.requiredRunRate.toFixed(2)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* DESKTOP & TABLET (>= 768px): full team-color blocks + skewed >= 72px hero score */}
+          <div className="hidden md:block">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3 lg:gap-5">
+              {/* Team A color block */}
+              <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-line bg-cardSubtle/75 pr-3">
+                <div className="flex h-full w-2.5 shrink-0 bg-[#1e6bff]" aria-hidden="true" />
+                <TeamCrest name={teamA} variant="a" size={42} />
+                <div className="min-w-0 py-2">
+                  <p className="kb-display truncate text-xl text-fg lg:text-2xl">{teamA}</p>
+                  {battingTeam === teamA && (
+                    <span className="inline-block rounded bg-[#1e6bff] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                      Batting
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Central skewed score panel with pulsing lime LIVE pill */}
+              <div className="flex flex-col items-center justify-center" aria-live="polite" aria-atomic="true">
+                <div className="kb-skew relative rounded-xl border-2 border-[#b8f32b] bg-[#0a0f1f] px-6 py-1.5 shadow-card lg:px-8">
+                  <div className="kb-unskew flex flex-col items-center">
+                    <div className="mb-0.5 flex items-center gap-2">
+                      {liveBadge}
+                      <span className="kb-display text-xs tracking-widest text-[#8fa0c9]">
+                        INN {currentInnings}
+                      </span>
+                    </div>
+                    <span
+                      key={`d-${scoreboard.runs}-${scoreboard.wickets}`}
+                      className="kb-display kb-score-pop tabular-nums text-[72px] leading-[0.9] text-[#f4f7ff] lg:text-[82px]"
+                    >
+                      {scoreboard.runs}/{scoreboard.wickets}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Team B color block */}
+              <div className="flex min-w-0 items-center justify-end gap-3 overflow-hidden rounded-xl border border-line bg-cardSubtle/75 pl-3 text-right">
+                <div className="min-w-0 py-2">
+                  <p className="kb-display truncate text-xl text-fg lg:text-2xl">{teamB}</p>
+                  {battingTeam === teamB && (
+                    <span className="inline-block rounded bg-[#ffc21a] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0a0f1f]">
+                      Batting
+                    </span>
+                  )}
+                </div>
+                <TeamCrest name={teamB} variant="b" size={42} />
+                <div className="flex h-full w-2.5 shrink-0 bg-[#ffc21a]" aria-hidden="true" />
+              </div>
+            </div>
+
+            {/* Stat chips row: Overs, CRR, Target, RRR */}
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold tabular-nums">
+              <span className="rounded-md border border-line bg-cardSubtle px-2.5 py-1 text-fg">
+                OV <strong className="kb-display text-sm">{scoreboard.overs}/{oversLimit}</strong>
+              </span>
+              <span className="rounded-md border border-line bg-cardSubtle px-2.5 py-1 text-fg">
+                CRR <strong className="kb-display text-sm">{scoreboard.runRate.toFixed(2)}</strong>
+              </span>
+              {currentInnings === 2 && scoreboard.target !== null && (
+                <span className="rounded-md bg-[#ffc21a] px-2.5 py-1 text-[#0a0f1f]">
+                  TARGET <strong className="kb-display text-sm">{scoreboard.target}</strong>
+                </span>
+              )}
+              {currentInnings === 2 && scoreboard.requiredRunRate !== null && (
+                <span className="rounded-md bg-[#e11d8f] px-2.5 py-1 text-white">
+                  RRR <strong className="kb-display text-sm">{scoreboard.requiredRunRate.toFixed(2)}</strong>
+                </span>
+              )}
+              <span className="rounded-md border border-line bg-cardSubtle px-2.5 py-1 text-muted">
+                {scoreboard.legalBalls} balls
+              </span>
+            </div>
+
+            {/* Thick gradient progress bars with glowing end caps */}
             <div className="mt-2.5 grid grid-cols-2 gap-4">
               <div>
-                <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted">
-                  <span>Over progress</span>
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
+                  <span>Over Progress</span>
                   <span className="tabular-nums text-fg">{overProgressPct}%</span>
                 </div>
                 <div
-                  className="h-2 w-full overflow-hidden rounded-full bg-[var(--track-bg)]"
+                  className="relative h-3 w-full overflow-hidden rounded-full bg-[var(--track-bg)]"
                   role="progressbar"
                   aria-label="Innings over progress"
                   aria-valuenow={overProgressPct}
@@ -171,35 +223,44 @@ export function ScoreboardHeader({
                   aria-valuemax={100}
                 >
                   <div
-                    className="kb-bar-over h-full rounded-full transition-all duration-300"
-                    style={{ width: `${Math.max(overProgressPct > 0 ? 4 : 0, overProgressPct)}%` }}
-                  />
+                    className="kb-bar-over relative h-full rounded-full transition-all duration-300"
+                    style={{ width: `${overProgressPct > 0 ? Math.max(4, overProgressPct) : 0}%` }}
+                  >
+                    {overProgressPct > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="kb-bar-cap absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-[#b8f32b]"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 
               <div>
-                <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted">
-                  <span>
-                    CRR {scoreboard.runRate.toFixed(2)}
-                    {currentInnings === 2 && scoreboard.target !== null
-                      ? ` · Target ${scoreboard.target}`
-                      : ''}
-                  </span>
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
+                  <span>Run Rate</span>
                   <span className="tabular-nums text-fg">
                     {currentInnings === 2 && scoreboard.requiredRunRate !== null
-                      ? `RRR ${scoreboard.requiredRunRate.toFixed(2)}`
-                      : `${scoreboard.legalBalls} balls`}
+                      ? `CRR vs RRR ${scoreboard.requiredRunRate.toFixed(2)}`
+                      : `${scoreboard.runRate.toFixed(2)} / ov`}
                   </span>
                 </div>
-                <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--track-bg)]">
+                <div className="relative h-3 w-full overflow-hidden rounded-full bg-[var(--track-bg)]">
                   <div
-                    className="kb-bar-rate h-full rounded-full transition-all duration-300"
-                    style={{ width: `${scoreboard.runRate > 0 ? crrWidthPct : 0}%` }}
-                  />
+                    className="kb-bar-rate relative h-full rounded-full transition-all duration-300"
+                    style={{ width: `${crrWidthPct}%` }}
+                  >
+                    {crrWidthPct > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="kb-bar-cap-hot absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-[#e11d8f]"
+                      />
+                    )}
+                  </div>
                   {currentInnings === 2 && scoreboard.requiredRunRate !== null && rrrWidthPct > 0 && (
                     <div
                       title={`Required rate: ${scoreboard.requiredRunRate.toFixed(2)}`}
-                      className="absolute top-0 h-full w-1 rounded-full bg-[var(--accent-magenta)]"
+                      className="absolute top-0 h-full w-1 bg-[#ffc21a]"
                       style={{ left: `calc(${rrrWidthPct}% - 2px)` }}
                     />
                   )}
@@ -207,43 +268,44 @@ export function ScoreboardHeader({
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line bg-cardSubtle/75 px-5 py-1.5 text-xs">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <Bat size={18} className="shrink-0" />
-              {batters.length === 0 ? (
-                <span className="font-medium text-muted">Waiting for first ball</span>
-              ) : (
-                batters.map((b) => (
-                  <span key={b.name} className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                    <span className="font-bold text-fg">
-                      {b.name}
-                      {b.onStrike ? '*' : ''}
-                    </span>
-                    <span className="tabular-nums font-semibold text-[var(--accent-indigo)] dark:text-[#7dd3fc]">
-                      {b.runs}({b.balls})
-                    </span>
-                    <span className="tabular-nums text-muted">
-                      SR {b.strikeRate.toFixed(1)}
-                    </span>
+        {/* Lower-third bar with diagonal edge (tablet & desktop) */}
+        <div className="hidden border-t border-line bg-cardSubtle/60 md:flex md:items-center md:justify-between">
+          <div className="kb-diagonal-bar flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 bg-[#0a0f1f] py-1.5 pl-5 pr-8 text-xs text-[#f4f7ff]">
+            <Bat size={16} className="shrink-0" />
+            {batters.length === 0 ? (
+              <span className="font-medium text-[#8fa0c9]">Waiting for first ball</span>
+            ) : (
+              batters.map((b) => (
+                <span key={b.name} className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                  <span className="kb-display text-sm text-[#f4f7ff]">
+                    {b.name}
+                    {b.onStrike ? <span className="text-[#b8f32b]">*</span> : ''}
                   </span>
-                ))
-              )}
-            </div>
-
-            <div className="flex min-w-0 items-center gap-1.5">
-              <CricketBall size={14} className="shrink-0" />
-              {bowler ? (
-                <span className="whitespace-nowrap">
-                  <span className="font-bold text-fg">{bowler.name}</span>{' '}
-                  <span className="tabular-nums font-semibold text-[var(--accent-magenta)] dark:text-[#fdba74]">
-                    {bowler.figures}
+                  <span className="tabular-nums font-bold text-[#b8f32b]">
+                    {b.runs}({b.balls})
+                  </span>
+                  <span className="tabular-nums text-[11px] text-[#8fa0c9]">
+                    SR {b.strikeRate.toFixed(1)}
                   </span>
                 </span>
-              ) : (
-                <span className="font-medium text-muted">—</span>
-              )}
-            </div>
+              ))
+            )}
+          </div>
+
+          <div className="flex min-w-0 items-center gap-2 px-5 py-1.5 text-xs">
+            <CricketBall size={14} className="shrink-0" />
+            {bowler ? (
+              <span className="whitespace-nowrap">
+                <span className="kb-display text-sm text-fg">{bowler.name}</span>{' '}
+                <span className="tabular-nums font-extrabold text-[var(--accent-magenta)]">
+                  {bowler.figures}
+                </span>
+              </span>
+            ) : (
+              <span className="font-medium text-muted">—</span>
+            )}
           </div>
         </div>
       </div>

@@ -148,8 +148,9 @@ export function TeamCrest({
   size?: number;
 }) {
   const gradId = `kb-crest-${variant}`;
-  const from = variant === 'a' ? '#0b4fe3' : '#ea580c';
-  const to = variant === 'a' ? '#06b6d4' : '#f59e0b';
+  const from = variant === 'a' ? '#1e6bff' : '#ffc21a';
+  const to = variant === 'a' ? '#0d47c4' : '#e09b00';
+  const textColor = variant === 'a' ? '#ffffff' : '#0a0f1f';
   const initials = getInitials(name);
 
   return (
@@ -184,10 +185,10 @@ export function TeamCrest({
         x="22"
         y="29"
         textAnchor="middle"
-        fill="#ffffff"
+        fill={textColor}
         fontSize="14"
         fontWeight="800"
-        fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+        fontFamily="Barlow Condensed, Barlow, sans-serif"
       >
         {initials}
       </text>
@@ -215,9 +216,9 @@ export function PitchGraphic({
 
   return (
     <div className="kb-card w-full overflow-hidden rounded-card p-3.5" aria-hidden="true">
-      <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-muted">
-        <span className="truncate">Pitch View</span>
-        <span className="shrink-0 text-[10px] font-semibold normal-case tracking-normal opacity-85">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="kb-heading-slash kb-display truncate text-sm text-fg">Pitch View</span>
+        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted">
           Decorative
         </span>
       </div>

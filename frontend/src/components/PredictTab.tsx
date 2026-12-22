@@ -17,25 +17,29 @@ const BUCKETS: {
   value: PredictionBucket;
   label: string;
   hint: string;
+  text: string;
   gradient: string;
 }[] = [
   {
     value: '0-5',
     label: '0–5',
     hint: 'Tight over',
-    gradient: 'linear-gradient(135deg, #0b4fe3 0%, #0e7490 100%)',
+    text: '#ffffff',
+    gradient: 'linear-gradient(135deg, #1e6bff 0%, #0d47c4 100%)',
   },
   {
     value: '6-10',
     label: '6–10',
     hint: 'Steady over',
-    gradient: 'linear-gradient(135deg, #9a3412 0%, #c2410c 100%)',
+    text: '#0a0f1f',
+    gradient: 'linear-gradient(135deg, #ff7a1a 0%, #ffc21a 100%)',
   },
   {
     value: '11+',
     label: '11+',
     hint: 'Big over',
-    gradient: 'linear-gradient(135deg, #047857 0%, #15803d 100%)',
+    text: '#ffffff',
+    gradient: 'linear-gradient(135deg, #be1277 0%, #e11d8f 100%)',
   },
 ];
 
@@ -168,7 +172,9 @@ export function PredictTab({
       <section className="kb-card relative overflow-hidden rounded-panel p-5 sm:p-6">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-extrabold text-fg">Predict the Next Over</h2>
+            <h2 className="kb-heading-slash kb-display text-xl text-fg sm:text-2xl">
+              Predict the Next Over
+            </h2>
             <p className="mt-0.5 text-xs text-muted">
               10 pts exact · 3 pts adjacent bucket · locks on the first delivery (including wides).
             </p>
@@ -227,17 +233,17 @@ export function PredictTab({
                   type="button"
                   disabled={disabled}
                   onClick={() => handlePredict(b.value)}
-                  style={{ background: b.gradient }}
-                  className={`flex flex-col items-center justify-center rounded-card px-2 py-5 text-center text-white shadow-soft transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 disabled:cursor-not-allowed sm:py-6 ${
+                  style={{ background: b.gradient, color: b.text }}
+                  className={`flex flex-col items-center justify-center rounded-card px-2 py-5 text-center shadow-soft transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 disabled:cursor-not-allowed sm:py-6 ${
                     chosen
-                      ? 'ring-4 ring-[var(--focus-ring)]/60 opacity-100'
+                      ? 'ring-4 ring-[var(--focus-ring)]/70 opacity-100'
                       : existingForTarget
                         ? 'opacity-45'
                         : 'opacity-100'
                   }`}
                 >
-                  <span className="text-xl font-extrabold tabular-nums sm:text-3xl">{b.label}</span>
-                  <span className="mt-1 text-[11px] font-semibold text-white/95 sm:text-xs">
+                  <span className="kb-display text-3xl tabular-nums sm:text-4xl">{b.label}</span>
+                  <span className="mt-1 text-[11px] font-bold opacity-95 sm:text-xs">
                     {submittingBucket === b.value ? 'Saving...' : chosen ? 'Locked in' : b.hint}
                   </span>
                 </button>
@@ -270,7 +276,7 @@ export function PredictTab({
 
       <section aria-label="My prediction history" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+          <h3 className="kb-heading-slash kb-display text-sm text-fg">
             My Predictions (Game #{gameNumber})
           </h3>
           {token && (

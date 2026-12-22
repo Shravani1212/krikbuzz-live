@@ -6,15 +6,15 @@ function ballChipStyle(ball: BallDto): { label: string; style: CSSProperties; ex
   if (ball.wicket) {
     return {
       label: 'W',
-      style: { backgroundColor: 'var(--accent-red-strong)', color: '#ffffff', borderColor: 'var(--accent-red)' },
-      extraClass: '',
+      style: { backgroundColor: '#d91f26', color: '#ffffff', borderColor: '#ff3b3b' },
+      extraClass: 'shadow-glowRed',
       aria: 'Wicket',
     };
   }
   if (ball.extraType === 'WIDE') {
     return {
       label: 'Wd',
-      style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
+      style: { backgroundColor: '#ffc21a', color: '#0a0f1f', borderColor: '#ffc21a' },
       extraClass: '',
       aria: `Wide (${ball.totalRuns} runs)`,
     };
@@ -22,7 +22,7 @@ function ballChipStyle(ball: BallDto): { label: string; style: CSSProperties; ex
   if (ball.extraType === 'NO_BALL') {
     return {
       label: 'Nb',
-      style: { backgroundColor: 'var(--accent-amber)', color: '#ffffff', borderColor: 'var(--accent-amber)' },
+      style: { backgroundColor: '#ffc21a', color: '#0a0f1f', borderColor: '#ffc21a' },
       extraClass: '',
       aria: `No ball (${ball.totalRuns} runs)`,
     };
@@ -30,16 +30,16 @@ function ballChipStyle(ball: BallDto): { label: string; style: CSSProperties; ex
   if (ball.runsBatter === 6) {
     return {
       label: '6',
-      style: { backgroundColor: 'var(--accent-green-strong)', color: '#ffffff', borderColor: 'var(--accent-green)' },
-      extraClass: 'shadow-glowGreen',
+      style: { backgroundColor: '#cf157f', color: '#ffffff', borderColor: '#e11d8f' },
+      extraClass: 'shadow-glowMagenta',
       aria: 'Six runs',
     };
   }
   if (ball.runsBatter === 4) {
     return {
       label: '4',
-      style: { backgroundColor: 'var(--accent-teal-strong)', color: '#ffffff', borderColor: 'var(--accent-teal)' },
-      extraClass: '',
+      style: { backgroundColor: '#ff7a1a', color: '#0a0f1f', borderColor: '#ff9d52' },
+      extraClass: 'shadow-glowOrange',
       aria: 'Four runs',
     };
   }
@@ -57,7 +57,7 @@ function ballChipStyle(ball: BallDto): { label: string; style: CSSProperties; ex
   }
   return {
     label: String(ball.runsBatter),
-    style: { backgroundColor: 'var(--accent-blue)', color: '#ffffff', borderColor: 'var(--accent-blue)' },
+    style: { backgroundColor: '#1e6bff', color: '#ffffff', borderColor: '#60a5fa' },
     extraClass: '',
     aria: `${ball.runsBatter} ${ball.runsBatter === 1 ? 'run' : 'runs'}`,
   };
@@ -73,17 +73,16 @@ export function ThisOverBar({ inningsBalls }: { inningsBalls: BallDto[] }) {
       className="kb-card rounded-card p-3.5 sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-extrabold uppercase tracking-wider text-fg tabular-nums">
-          This Over · Over {summary.overNumber}
-        </span>
-        <span className="text-xs font-bold tabular-nums text-muted">
+        <h2 className="kb-heading-slash kb-display text-base text-fg tabular-nums sm:text-lg">
+          This Over · {summary.overNumber}
+        </h2>
+        <span className="kb-display text-sm tabular-nums text-muted">
           {summary.runs} {summary.runs === 1 ? 'run' : 'runs'} · {summary.wickets}{' '}
           {summary.wickets === 1 ? 'wkt' : 'wkts'}
         </span>
       </div>
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        {/* 6 legal ball slots */}
         <div className="flex items-center gap-1.5 sm:gap-2" role="list" aria-label="Legal deliveries in current over">
           {slots.map((ball, idx) => {
             if (!ball) {
@@ -92,7 +91,7 @@ export function ThisOverBar({ inningsBalls }: { inningsBalls: BallDto[] }) {
                   key={`empty-${idx}`}
                   role="listitem"
                   aria-label="Upcoming legal ball"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-line bg-cardSubtle/60 text-[11px] font-semibold text-muted sm:h-9 sm:w-9"
+                  className="flex h-8 w-8 items-center justify-center rounded-md border border-dashed border-line bg-cardSubtle/60 text-xs font-bold text-muted sm:h-9 sm:w-9"
                 >
                   ·
                 </span>
@@ -105,7 +104,7 @@ export function ThisOverBar({ inningsBalls }: { inningsBalls: BallDto[] }) {
                 role="listitem"
                 aria-label={chip.aria}
                 style={chip.style}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-extrabold tabular-nums sm:h-9 sm:w-9 ${chip.extraClass}`}
+                className={`kb-display flex h-8 w-8 items-center justify-center rounded-md border text-sm leading-none tabular-nums not-italic sm:h-9 sm:w-9 sm:text-base ${chip.extraClass}`}
               >
                 {chip.label}
               </span>
@@ -113,12 +112,9 @@ export function ThisOverBar({ inningsBalls }: { inningsBalls: BallDto[] }) {
           })}
         </div>
 
-        {/* Extras shown beside the 6 slots (never filling a legal slot) */}
         {summary.extras.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 border-l border-line pl-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-              Ext
-            </span>
+            <span className="kb-display text-[11px] text-muted">Ext</span>
             {summary.extras.map((extra) => {
               const chip = ballChipStyle(extra);
               return (
@@ -126,7 +122,7 @@ export function ThisOverBar({ inningsBalls }: { inningsBalls: BallDto[] }) {
                   key={extra.seq}
                   aria-label={chip.aria}
                   style={chip.style}
-                  className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full border px-2 text-[11px] font-extrabold tabular-nums"
+                  className="kb-display inline-flex h-7 min-w-[28px] items-center justify-center rounded-md border px-2 text-xs leading-none tabular-nums not-italic"
                 >
                   {chip.label}
                 </span>

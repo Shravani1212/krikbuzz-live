@@ -3,8 +3,8 @@ import type { ConnectionStatus } from '../types';
 export function ConnectionPill({ status }: { status: ConnectionStatus }) {
   const styles: Record<ConnectionStatus, { wrap: string; dot: string; label: string }> = {
     live: {
-      wrap: 'border-[var(--accent-green)]/40 bg-[var(--accent-green)]/12 text-[var(--accent-green-strong)] dark:text-[#b7eb9e]',
-      dot: 'bg-[var(--accent-green)] animate-pulse',
+      wrap: 'border-[#b8f32b]/70 bg-[#b8f32b] text-[#0a0f1f]',
+      dot: 'bg-[#0a0f1f] animate-pulse',
       label: 'Live',
     },
     connecting: {
