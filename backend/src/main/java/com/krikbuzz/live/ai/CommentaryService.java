@@ -264,13 +264,9 @@ public class CommentaryService {
     }
 
     boolean isHighImpact(BallDto ball) {
-        if (ball.wicket())
+        if (ball.wicket()) {
             return true;
-        if (ball.runsBatter() == 4 || ball.runsBatter() == 6)
-            return true;
-        if ("NO_BALL".equals(ball.extraType()))
-            return true;
-        return ball.legal() && ball.ballInOver() == 6;
+        }
         return ball.runsBatter() == 4 || ball.runsBatter() == 6;
     }
 
@@ -358,7 +354,6 @@ public class CommentaryService {
 
             String ballJson = objectMapper.writeValueAsString(data);
             String prompt = "Ball data and score snapshot:\n" + ballJson;
-            String raw = geminiClient.generateText(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
             String raw = geminiClient instanceof TaskRoutingLlmClient
                     ? geminiClient.generateTextForTask(LlmBudget.Category.COMMENTARY, SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT)
                     : geminiClient.generateText(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
@@ -392,7 +387,6 @@ public class CommentaryService {
             return Optional.of(cleaned);
         } catch (Exception ex) {
             String msg = ex.getMessage() == null ? "" : ex.getMessage();
-            if (msg.contains("HTTP 429") || msg.contains("rate_limit")) {
             if (!(geminiClient instanceof TaskRoutingLlmClient)
                     && (ex instanceof LlmRateLimitException || msg.contains("HTTP 429") || msg.contains("rate_limit"))) {
                 long until = clockMs.getAsLong() + RATE_LIMIT_COOLDOWN_MS;

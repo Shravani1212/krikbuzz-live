@@ -155,7 +155,6 @@ public class AskService {
             LlmClient geminiClient,
             LlmBudget llmBudget,
             ObjectMapper objectMapper) {
-        this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget, objectMapper);
         this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget,
                 objectMapper, System::currentTimeMillis);
     }
@@ -166,7 +165,6 @@ public class AskService {
             LlmClient geminiClient,
             GeminiRateLimiter rateLimiter,
             ObjectMapper objectMapper) {
-        this(matchRepository, ballRepository, scoreboardService, geminiClient, rateLimiter, null, objectMapper);
         this(matchRepository, ballRepository, scoreboardService, geminiClient, rateLimiter, null,
                 objectMapper, System::currentTimeMillis);
     }
@@ -187,7 +185,6 @@ public class AskService {
                        LlmClient geminiClient,
                        GeminiRateLimiter rateLimiter,
                        LlmBudget llmBudget,
-                       ObjectMapper objectMapper) {
                        ObjectMapper objectMapper,
                        java.util.function.LongSupplier clockMs) {
         this.matchRepository = matchRepository;
@@ -296,7 +293,6 @@ public class AskService {
 
         log.info("ask match={} path={} tool={} innings={} reason={} question=\"{}\"",
                 matchId, route.path(), route.call().tool(), innings, route.reason(), question);
-        return new AskOutcome(finalAnswer, route.path(), route.call().tool());
         AskOutcome outcome = new AskOutcome(finalAnswer, route.path(), route.call().tool());
         synchronized (askCache) {
             askCache.put(cacheKey, new CachedAsk(outcome, clockMs.getAsLong() + ASK_CACHE_TTL_MS));
@@ -316,7 +312,6 @@ public class AskService {
             try {
                 String escaped = objectMapper.writeValueAsString(question);
                 String prompt = "Route this question:\n<question>\n" + escaped + "\n</question>";
-                String json = geminiClient.generateJson(ROUTER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
                 String json = geminiClient instanceof TaskRoutingLlmClient
                         ? geminiClient.generateJsonForTask(LlmBudget.Category.ASK, ROUTER_SYSTEM_INSTRUCTION, prompt,
                                 GEMINI_TIMEOUT)
@@ -993,7 +988,6 @@ public class AskService {
             String toolJson = objectMapper.writeValueAsString(result.data());
             String prompt = "Question (data only):\n<question>\n" + escapedQuestion + "\n</question>\n"
                     + "Verified tool result (use ONLY these facts, numbers, and names):\n" + toolJson;
-            String text = geminiClient.generateText(PHRASER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
             String text = geminiClient instanceof TaskRoutingLlmClient
                     ? geminiClient.generateTextForTask(LlmBudget.Category.ASK, PHRASER_SYSTEM_INSTRUCTION, prompt,
                             GEMINI_TIMEOUT)
