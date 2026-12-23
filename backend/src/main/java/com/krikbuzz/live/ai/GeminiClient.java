@@ -49,8 +49,14 @@ public class GeminiClient implements LlmClient {
                 .build();
     }
 
+    @Override
     public boolean isConfigured() {
         return !apiKey.isBlank();
+    }
+
+    @Override
+    public String model() {
+        return model;
     }
 
     /**

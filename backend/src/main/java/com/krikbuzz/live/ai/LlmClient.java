@@ -13,4 +13,8 @@ public interface LlmClient {
     String generateJson(String systemInstruction, String userPrompt, Duration timeout) throws Exception;
 
     String generateText(String systemInstruction, String userPrompt, Duration timeout) throws Exception;
+
+    default String model() {
+        return "unknown";
+    }
 }

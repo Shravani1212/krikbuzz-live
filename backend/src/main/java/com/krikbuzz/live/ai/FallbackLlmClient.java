@@ -3,36 +3,48 @@ package com.krikbuzz.live.ai;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
 /**
  * Chains configured LLM providers (e.g. Groq -> Gemini).
- * On HTTP 429 / rate limit, places the failing provider on a temporary cooldown and transparently
- * tries the next configured provider so live AI features stay up when one quota runs out.
+ * - HTTP 401, 403, or 404: 10-minute cooldown, logs one WARN with model and reason.
+ * - HTTP 429, rate limit, or timeout: 60-second cooldown, tries next provider.
  */
 public class FallbackLlmClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(FallbackLlmClient.class);
-    static final long DEFAULT_COOLDOWN_MS = 60_000L;
+    static final long DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60_000L;
+    static final long DEFAULT_HARD_ERROR_COOLDOWN_MS = 10 * 60_000L;
 
     private final List<ProviderSlot> providers;
-    private final long cooldownMs;
+    private final long rateLimitCooldownMs;
+    private final long hardErrorCooldownMs;
     private final LongSupplier clockMs;
 
     public FallbackLlmClient(List<NamedProvider> providers) {
-        this(providers, DEFAULT_COOLDOWN_MS, System::currentTimeMillis);
+        this(providers, DEFAULT_RATE_LIMIT_COOLDOWN_MS, DEFAULT_HARD_ERROR_COOLDOWN_MS, System::currentTimeMillis);
     }
 
-    FallbackLlmClient(List<NamedProvider> providers, long cooldownMs, LongSupplier clockMs) {
+    FallbackLlmClient(List<NamedProvider> providers, long rateLimitCooldownMs, LongSupplier clockMs) {
+        this(providers, rateLimitCooldownMs, DEFAULT_HARD_ERROR_COOLDOWN_MS, clockMs);
+    }
+
+    FallbackLlmClient(List<NamedProvider> providers,
+                      long rateLimitCooldownMs,
+                      long hardErrorCooldownMs,
+                      LongSupplier clockMs) {
         this.providers = new ArrayList<>(providers.size());
         for (NamedProvider p : providers) {
             this.providers.add(new ProviderSlot(p.name(), p.client()));
         }
-        this.cooldownMs = Math.max(1_000L, cooldownMs);
+        this.rateLimitCooldownMs = Math.max(1_000L, rateLimitCooldownMs);
+        this.hardErrorCooldownMs = Math.max(1_000L, hardErrorCooldownMs);
         this.clockMs = clockMs;
     }
 
@@ -47,6 +59,16 @@ public class FallbackLlmClient implements LlmClient {
     }
 
     @Override
+    public String model() {
+        for (ProviderSlot slot : providers) {
+            if (slot.client.isConfigured()) {
+                return slot.name + "/" + slot.client.model();
+            }
+        }
+        return providers.isEmpty() ? "none" : providers.get(0).name + "/" + providers.get(0).client.model();
+    }
+
+    @Override
     public String generateJson(String systemInstruction, String userPrompt, Duration timeout) throws Exception {
         return callWithFallback(client -> client.generateJson(systemInstruction, userPrompt, timeout));
     }
@@ -54,6 +76,23 @@ public class FallbackLlmClient implements LlmClient {
     @Override
     public String generateText(String systemInstruction, String userPrompt, Duration timeout) throws Exception {
         return callWithFallback(client -> client.generateText(systemInstruction, userPrompt, timeout));
+    }
+
+    List<NamedProvider> providers() {
+        List<NamedProvider> out = new ArrayList<>(providers.size());
+        for (ProviderSlot slot : providers) {
+            out.add(new NamedProvider(slot.name, slot.client));
+        }
+        return out;
+    }
+
+    void recordFailure(String providerName, Throwable ex) {
+        for (ProviderSlot slot : providers) {
+            if (slot.name.equals(providerName)) {
+                applyCooldown(slot, ex);
+                return;
+            }
+        }
     }
 
     private String callWithFallback(LlmCall call) throws Exception {
@@ -73,14 +112,7 @@ public class FallbackLlmClient implements LlmClient {
                 return call.invoke(slot.client);
             } catch (Exception ex) {
                 lastError = ex;
-                String msg = ex.getMessage() == null ? "" : ex.getMessage();
-                if (isRateLimited(msg)) {
-                    slot.cooldownUntilMs.set(clockMs.getAsLong() + cooldownMs);
-                    log.warn("LLM provider '{}' hit rate limit; cooling down for {}s and trying fallback ({})",
-                            slot.name, cooldownMs / 1000L, msg);
-                } else {
-                    log.warn("LLM provider '{}' failed ({}); trying fallback", slot.name, msg);
-                }
+                applyCooldown(slot, ex);
             }
         }
 
@@ -93,12 +125,40 @@ public class FallbackLlmClient implements LlmClient {
         throw new IllegalStateException("All LLM providers failed");
     }
 
-    private static boolean isRateLimited(String message) {
-        String lower = message.toLowerCase();
+    private void applyCooldown(ProviderSlot slot, Throwable ex) {
+        String msg = ex.getMessage() == null ? "" : ex.getMessage();
+        String model = slot.client.model();
+        if (isHardClientError(msg)) {
+            slot.cooldownUntilMs.set(clockMs.getAsLong() + hardErrorCooldownMs);
+            log.warn("LLM provider '{}' model={} hit auth/not-found error; skipping for {}m ({})",
+                    slot.name, model, hardErrorCooldownMs / 60_000L, msg);
+        } else if (isRateLimitedOrTimeout(ex, msg)) {
+            slot.cooldownUntilMs.set(clockMs.getAsLong() + rateLimitCooldownMs);
+            log.warn("LLM provider '{}' model={} hit rate limit/timeout; cooling down for {}s ({})",
+                    slot.name, model, rateLimitCooldownMs / 1000L, msg);
+        } else {
+            log.warn("LLM provider '{}' model={} failed ({}); trying fallback", slot.name, model, msg);
+        }
+    }
+
+    private static boolean isHardClientError(String message) {
+        String lower = message.toLowerCase(Locale.ROOT);
+        return lower.contains("http 404")
+                || lower.contains("http 401")
+                || lower.contains("http 403");
+    }
+
+    private static boolean isRateLimitedOrTimeout(Throwable ex, String message) {
+        if (ex instanceof HttpTimeoutException) {
+            return true;
+        }
+        String lower = message.toLowerCase(Locale.ROOT);
         return lower.contains("http 429")
                 || lower.contains("rate_limit")
                 || lower.contains("resource_exhausted")
-                || lower.contains("quota");
+                || lower.contains("quota")
+                || lower.contains("timed out")
+                || lower.contains("timeout");
     }
 
     @FunctionalInterface

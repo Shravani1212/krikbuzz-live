@@ -16,9 +16,10 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
- * Groq OpenAI-compatible chat completions client.
+ * Groq OpenAI-compatible chat completions client tuned for reasoning models (e.g. openai/gpt-oss-20b).
  * Never logs the API key.
  */
 @Component
@@ -26,7 +27,14 @@ public class GroqClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(GroqClient.class);
     static final String DEFAULT_BASE_URL = "https://api.groq.com/openai/v1/chat/completions";
-    static final String DEFAULT_MODEL = "llama-3.1-8b-instant";
+    static final String DEFAULT_MODEL = "openai/gpt-oss-20b";
+    static final int TEXT_MAX_TOKENS = 600;
+    static final int JSON_MAX_TOKENS = 800;
+
+    private static final Pattern THINK_BLOCK_PATTERN =
+            Pattern.compile("<think>.*?</think>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern UNCLOSED_THINK_PATTERN =
+            Pattern.compile("<think>.*$", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -61,29 +69,31 @@ public class GroqClient implements LlmClient {
         return !apiKey.isBlank();
     }
 
+    @Override
     public String model() {
         return model;
     }
 
     @Override
     public String generateJson(String systemInstruction, String userPrompt, Duration timeout) throws Exception {
-        return generate(systemInstruction, userPrompt, timeout, 0.0, true);
+        return generate(systemInstruction, userPrompt, timeout, 0.0, true, JSON_MAX_TOKENS);
     }
 
     @Override
     public String generateText(String systemInstruction, String userPrompt, Duration timeout) throws Exception {
-        return generate(systemInstruction, userPrompt, timeout, 0.3, false);
+        return generate(systemInstruction, userPrompt, timeout, 0.3, false, TEXT_MAX_TOKENS);
     }
 
     private String generate(String systemInstruction, String userPrompt, Duration timeout,
-                            double temperature, boolean jsonMode) throws Exception {
+                            double temperature, boolean jsonMode, int maxTokens) throws Exception {
         if (!isConfigured()) {
             throw new IllegalStateException("GROQ_API_KEY is not configured");
         }
         Map<String, Object> payload = new HashMap<>();
         payload.put("model", model);
         payload.put("temperature", temperature);
-        payload.put("max_tokens", 256);
+        payload.put("max_tokens", maxTokens);
+        payload.put("reasoning_effort", "low");
         payload.put("messages", List.of(
                 Map.of("role", "system", "content", systemInstruction),
                 Map.of("role", "user", "content", userPrompt)
@@ -122,23 +132,43 @@ public class GroqClient implements LlmClient {
         }
 
         JsonNode root = objectMapper.readTree(response.body());
-        JsonNode contentNode = root.path("choices").path(0).path("message").path("content");
-        if (contentNode.isMissingNode() || contentNode.asText().isBlank()) {
-            throw new RuntimeException("Groq returned empty choice content");
+        JsonNode choice = root.path("choices").path(0);
+        String finishReason = choice.path("finish_reason").asText("unknown");
+        JsonNode reasoningTokensNode = root.path("usage").path("completion_tokens_details").path("reasoning_tokens");
+        String reasoningTokens = reasoningTokensNode.isMissingNode() || reasoningTokensNode.isNull()
+                ? "unknown"
+                : reasoningTokensNode.asText();
+
+        // Explicitly ignore any message.reasoning / message.reasoning_content field — use only visible content.
+        JsonNode contentNode = choice.path("message").path("content");
+        String rawContent = contentNode.isMissingNode() || contentNode.isNull() ? "" : contentNode.asText("");
+        String cleaned = stripThinkBlocksAndFences(rawContent);
+
+        if ("length".equalsIgnoreCase(finishReason) || cleaned.isBlank()) {
+            log.warn("Groq incomplete/empty response model={} finish_reason={} reasoning_tokens={}",
+                    model, finishReason, reasoningTokens);
+            throw new RuntimeException("Groq incomplete response (finish_reason=" + finishReason
+                    + ", reasoning_tokens=" + reasoningTokens + ")");
         }
-        return stripCodeFences(contentNode.asText().trim());
+        return cleaned;
     }
 
-    private static String stripCodeFences(String text) {
-        if (text.startsWith("```")) {
-            int firstNewline = text.indexOf('\n');
+    static String stripThinkBlocksAndFences(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        String withoutThink = THINK_BLOCK_PATTERN.matcher(text).replaceAll("");
+        withoutThink = UNCLOSED_THINK_PATTERN.matcher(withoutThink).replaceAll("");
+        String trimmed = withoutThink.trim();
+        if (trimmed.startsWith("```")) {
+            int firstNewline = trimmed.indexOf('\n');
             if (firstNewline > 0) {
-                text = text.substring(firstNewline + 1);
+                trimmed = trimmed.substring(firstNewline + 1);
             }
-            if (text.endsWith("```")) {
-                text = text.substring(0, text.length() - 3);
+            if (trimmed.endsWith("```")) {
+                trimmed = trimmed.substring(0, trimmed.length() - 3);
             }
         }
-        return text.trim();
+        return trimmed.trim();
     }
 }

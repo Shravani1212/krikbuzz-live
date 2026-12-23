@@ -38,7 +38,7 @@ public record AppProperties(
             llm = new Llm("groq", true);
         }
         if (groq == null) {
-            groq = new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions");
+            groq = new Groq("", "openai/gpt-oss-20b", "https://api.groq.com/openai/v1/chat/completions");
         }
     }
 
@@ -46,7 +46,7 @@ public record AppProperties(
                          Gemini gemini, Simulator simulator, WebSocket websocket,
                          Commentary commentary, Retention retention, Redis redis) {
         this(database, security, cors, gemini, simulator, websocket, commentary, retention, redis,
-                new Llm("groq", true), new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions"));
+                new Llm("groq", true), new Groq("", "openai/gpt-oss-20b", "https://api.groq.com/openai/v1/chat/completions"));
     }
 
     public AppProperties(Database database, Security security, Cors cors,
@@ -240,7 +240,7 @@ public record AppProperties(
     ) {
         @ConstructorBinding
         public Groq {
-            if (model == null || model.isBlank()) model = "llama-3.1-8b-instant";
+            if (model == null || model.isBlank()) model = "openai/gpt-oss-20b";
             if (baseUrl == null || baseUrl.isBlank()) baseUrl = "https://api.groq.com/openai/v1/chat/completions";
         }
     }

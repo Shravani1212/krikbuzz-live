@@ -5,6 +5,7 @@ app:
     admin-password: test-only-admin-password
   llm:
     provider: groq
+    startup-check-enabled: false
   groq:
     api-key: ""
   gemini:
