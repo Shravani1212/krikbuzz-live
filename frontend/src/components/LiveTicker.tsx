@@ -54,7 +54,7 @@ function getTickerChip(ball: BallDto): {
   }
   return {
     label: String(ball.runsBatter),
-    style: { backgroundColor: '#1e6bff', color: '#ffffff', borderColor: '#60a5fa' },
+    style: { backgroundColor: '#1459e6', color: '#ffffff', borderColor: '#60a5fa' },
     aria: `${ball.runsBatter} ${ball.runsBatter === 1 ? 'run' : 'runs'}`,
   };
 }

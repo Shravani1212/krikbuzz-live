@@ -57,7 +57,7 @@ function ballChipStyle(ball: BallDto): { label: string; style: CSSProperties; ex
   }
   return {
     label: String(ball.runsBatter),
-    style: { backgroundColor: '#1e6bff', color: '#ffffff', borderColor: '#60a5fa' },
+    style: { backgroundColor: '#1459e6', color: '#ffffff', borderColor: '#60a5fa' },
     extraClass: '',
     aria: `${ball.runsBatter} ${ball.runsBatter === 1 ? 'run' : 'runs'}`,
   };

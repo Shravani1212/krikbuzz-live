@@ -108,6 +108,10 @@ function mergeSortedBalls(existing: BallDto[], incoming: BallDto[], pendingComme
   return Array.from(bySeq.values()).sort((a, b) => a.seq - b.seq);
 }
 
+const WAKE_BANNER_DELAY_MS = 3_000;
+const INITIAL_RETRY_TIMEOUT_MS = 150_000;
+const INITIAL_BALLS_WINDOW = 50;
+
 export function useMatchSocket(matchId: string) {
   const [match, setMatch] = useState<MatchDto | null>(null);
   const [balls, setBalls] = useState<BallDto[]>([]);
@@ -118,6 +122,8 @@ export function useMatchSocket(matchId: string) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [wakingElapsedSec, setWakingElapsedSec] = useState(0);
   const [latestLiveSeq, setLatestLiveSeq] = useState<number | null>(null);
   const [latestCommentary, setLatestCommentary] = useState<string>('');
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
@@ -125,9 +131,14 @@ export function useMatchSocket(matchId: string) {
 
   const lastSeqRef = useRef<number>(0);
   const matchRef = useRef<MatchDto | null>(null);
+  const dataLoadedRef = useRef<boolean>(false);
+  const wsEverOpenedRef = useRef<boolean>(false);
   const pendingCommentaryRef = useRef<Map<number, string>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const bootRetryTimerRef = useRef<number | null>(null);
+  const wakeTimerRef = useRef<number | null>(null);
+  const wakeIntervalRef = useRef<number | null>(null);
   const attemptRef = useRef<number>(0);
   const disposedRef = useRef<boolean>(false);
 
@@ -154,17 +165,54 @@ export function useMatchSocket(matchId: string) {
 
   useEffect(() => {
     disposedRef.current = false;
+    dataLoadedRef.current = false;
+    wsEverOpenedRef.current = false;
     pendingCommentaryRef.current = new Map();
     lastSeqRef.current = 0;
     attemptRef.current = 0;
+    const bootStartedAt = Date.now();
     setLoading(true);
     setError(null);
+    setWakingUp(false);
+    setWakingElapsedSec(0);
     setStatus(navigator.onLine ? 'connecting' : 'offline');
+
+    const stopWakeTimers = () => {
+      if (wakeTimerRef.current !== null) {
+        window.clearTimeout(wakeTimerRef.current);
+        wakeTimerRef.current = null;
+      }
+      if (wakeIntervalRef.current !== null) {
+        window.clearInterval(wakeIntervalRef.current);
+        wakeIntervalRef.current = null;
+      }
+      setWakingUp(false);
+    };
+
+    const startWakeWatcher = () => {
+      if (!navigator.onLine) return;
+      wakeTimerRef.current = window.setTimeout(() => {
+        if (disposedRef.current) return;
+        if (dataLoadedRef.current && wsEverOpenedRef.current) return;
+        setWakingUp(true);
+        setWakingElapsedSec(Math.floor((Date.now() - bootStartedAt) / 1000));
+        wakeIntervalRef.current = window.setInterval(() => {
+          if (disposedRef.current) return;
+          setWakingElapsedSec(Math.floor((Date.now() - bootStartedAt) / 1000));
+        }, 1000);
+      }, WAKE_BANNER_DELAY_MS);
+    };
+
+    startWakeWatcher();
 
     const clearTimer = () => {
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
+      }
+      if (bootRetryTimerRef.current !== null) {
+        window.clearTimeout(bootRetryTimerRef.current);
+        bootRetryTimerRef.current = null;
       }
     };
 
@@ -213,6 +261,10 @@ export function useMatchSocket(matchId: string) {
       ws.onopen = () => {
         if (disposedRef.current || wsRef.current !== ws) return;
         attemptRef.current = 0;
+        wsEverOpenedRef.current = true;
+        if (dataLoadedRef.current) {
+          stopWakeTimers();
+        }
         setStatus('live');
       };
 
@@ -353,21 +405,28 @@ export function useMatchSocket(matchId: string) {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    (async () => {
+    let bootAttempt = 0;
+    const loadInitialData = async () => {
       try {
-        const [matchesRes, ballsRes, lbRes, chatRes, sumRes] = await Promise.all([
-          api.getMatches(),
-          api.getBallsSince(matchId, 0),
-          api.getLeaderboard(matchId),
-          api.getChat(matchId, 50),
-          api.getSummaries(matchId).catch(() => ({ summaries: [] as InningsSummaryDto[] })),
-        ]);
+        const matchesRes = await api.getMatches();
         if (disposedRef.current) return;
 
         const foundMatch = matchesRes.matches.find((m) => m.id === matchId) ?? null;
         if (!foundMatch) {
           throw new Error(`Match "${matchId}" was not found.`);
         }
+
+        // Fetch ONLY the latest 50 balls on first load (never full history).
+        const headSeq = foundMatch.lastSeq ?? 0;
+        const sinceSeq = Math.max(0, headSeq - INITIAL_BALLS_WINDOW);
+
+        const [ballsRes, lbRes, chatRes, sumRes] = await Promise.all([
+          api.getBallsSince(matchId, sinceSeq),
+          api.getLeaderboard(matchId),
+          api.getChat(matchId, 50),
+          api.getSummaries(matchId).catch(() => ({ summaries: [] as InningsSummaryDto[] })),
+        ]);
+        if (disposedRef.current) return;
 
         setMatch(foundMatch);
         matchRef.current = foundMatch;
@@ -379,17 +438,33 @@ export function useMatchSocket(matchId: string) {
         setBalls(initialBalls);
         const savedAt = saveOfflineSnapshot(matchId, foundMatch, initialBalls);
         setLastUpdatedAt(savedAt);
-        const maxBallSeq = initialBalls.length > 0 ? initialBalls[initialBalls.length - 1].seq : 0;
+        const maxBallSeq = initialBalls.length > 0 ? initialBalls[initialBalls.length - 1].seq : headSeq;
         lastSeqRef.current = maxBallSeq;
         const lastWithComm = [...initialBalls].reverse().find((b) => b.commentary);
         if (lastWithComm?.commentary) {
           setLatestCommentary(lastWithComm.commentary);
         }
 
+        dataLoadedRef.current = true;
+        setError(null);
         setLoading(false);
         connectWs();
       } catch (err) {
         if (disposedRef.current) return;
+        const elapsedMs = Date.now() - bootStartedAt;
+
+        // Keep retrying with backoff until 150s have passed (Render cold start tolerance).
+        if (navigator.onLine && elapsedMs < INITIAL_RETRY_TIMEOUT_MS) {
+          const delayMs = Math.min(10_000, Math.round(1500 * Math.pow(1.6, bootAttempt)));
+          bootAttempt = Math.min(bootAttempt + 1, 6);
+          setStatus('connecting');
+          bootRetryTimerRef.current = window.setTimeout(() => {
+            void loadInitialData();
+          }, delayMs);
+          return;
+        }
+
+        stopWakeTimers();
         const snapshot = loadOfflineSnapshot(matchId);
         if (snapshot) {
           setMatch(snapshot.match);
@@ -405,10 +480,13 @@ export function useMatchSocket(matchId: string) {
         setLoading(false);
         setStatus('offline');
       }
-    })();
+    };
+
+    void loadInitialData();
 
     return () => {
       disposedRef.current = true;
+      stopWakeTimers();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       closeSocket();
@@ -438,6 +516,8 @@ export function useMatchSocket(matchId: string) {
     status,
     loading,
     error,
+    wakingUp,
+    wakingElapsedSec,
     latestLiveSeq,
     latestCommentary,
     lastUpdatedAt,

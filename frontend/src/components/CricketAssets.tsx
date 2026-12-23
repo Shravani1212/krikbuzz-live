@@ -227,6 +227,8 @@ export function PitchGraphic({
         <img
           src="/images/stadium-oval.jpg"
           alt=""
+          loading="lazy"
+          decoding="async"
           draggable={false}
           className="h-full w-full scale-[1.08] select-none object-cover object-center transition duration-300 dark:brightness-95"
         />

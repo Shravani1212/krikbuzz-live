@@ -42,6 +42,8 @@ export function App() {
   const [sfxEnabled, setSfxEnabled] = useState<boolean>(() => loadSfxEnabled());
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
   const lastAnnouncedAtRef = useRef<number>(0);
+  const pendingAnnouncementRef = useRef<string | null>(null);
+  const announceTimerRef = useRef<number | null>(null);
   const [hidden, setHidden] = useState(() =>
     typeof document !== 'undefined' ? document.hidden : false
   );
@@ -75,6 +77,8 @@ export function App() {
     status,
     loading,
     error,
+    wakingUp,
+    wakingElapsedSec,
     latestLiveSeq,
     latestCommentary,
     lastUpdatedAt,
@@ -149,17 +153,11 @@ export function App() {
     }
   };
 
-  // Single throttled screen-reader announcement (at most every 6s, or immediately on 4/6/W)
+  // Single strictly-throttled screen-reader announcement (at most once per 5 seconds)
   useEffect(() => {
     if (latestLiveSeq === null) return;
     const ball = balls.find((b) => b.seq === latestLiveSeq);
     if (!ball) return;
-    const isMajor = ball.wicket || ball.runsBatter === 4 || ball.runsBatter === 6;
-    const now = Date.now();
-    if (!isMajor && now - lastAnnouncedAtRef.current < 6000) {
-      return;
-    }
-    lastAnnouncedAtRef.current = now;
     const eventText = ball.wicket
       ? `Wicket! ${ball.batter} out.`
       : ball.runsBatter === 6
@@ -168,10 +166,40 @@ export function App() {
           ? `Four runs by ${ball.batter}.`
           : '';
     const commText = ball.commentary ? ` ${ball.commentary}` : '';
-    setLiveAnnouncement(
-      `${eventText} Score ${scoreboard.runs} for ${scoreboard.wickets} in ${scoreboard.overs} overs.${commText}`.trim()
-    );
+    const message = `${eventText} Score ${scoreboard.runs} for ${scoreboard.wickets} in ${scoreboard.overs} overs.${commText}`.trim();
+
+    const now = Date.now();
+    const elapsed = now - lastAnnouncedAtRef.current;
+    if (elapsed >= 5000) {
+      lastAnnouncedAtRef.current = now;
+      pendingAnnouncementRef.current = null;
+      if (announceTimerRef.current !== null) {
+        window.clearTimeout(announceTimerRef.current);
+        announceTimerRef.current = null;
+      }
+      setLiveAnnouncement(message);
+    } else {
+      pendingAnnouncementRef.current = message;
+      if (announceTimerRef.current === null) {
+        announceTimerRef.current = window.setTimeout(() => {
+          announceTimerRef.current = null;
+          lastAnnouncedAtRef.current = Date.now();
+          if (pendingAnnouncementRef.current) {
+            setLiveAnnouncement(pendingAnnouncementRef.current);
+            pendingAnnouncementRef.current = null;
+          }
+        }, 5000 - elapsed);
+      }
+    }
   }, [latestLiveSeq, balls, scoreboard.runs, scoreboard.wickets, scoreboard.overs]);
+
+  useEffect(() => {
+    return () => {
+      if (announceTimerRef.current !== null) {
+        window.clearTimeout(announceTimerRef.current);
+      }
+    };
+  }, []);
 
   return (
     <div className="kb-theme-transition relative isolate flex min-h-screen w-full flex-col text-fg">
@@ -192,6 +220,8 @@ export function App() {
         src="/images/bat.svg"
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
         draggable={false}
         className="pointer-events-none fixed bottom-4 left-2 -z-10 hidden w-20 -rotate-12 select-none object-contain opacity-[0.07] lg:block"
       />
@@ -199,6 +229,8 @@ export function App() {
         src="/images/cricket-ball.svg"
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
         draggable={false}
         className="pointer-events-none fixed bottom-6 left-20 -z-10 hidden w-12 select-none object-contain opacity-[0.08] lg:block"
       />
@@ -206,6 +238,8 @@ export function App() {
         src="/images/stumps.svg"
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
         draggable={false}
         className="pointer-events-none fixed bottom-2 right-6 -z-10 hidden w-24 select-none object-contain opacity-[0.07] lg:block"
       />
@@ -386,6 +420,30 @@ export function App() {
           </div>
         )}
       </header>
+
+      {/* Full-width cold-start waking-up banner (shown if initial load/WS takes > 3s) */}
+      {wakingUp && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full px-4 pt-2 md:px-6 lg:px-8"
+        >
+          <div className="kb-card flex w-full flex-wrap items-center justify-between gap-3 rounded-card border-l-[5px] border-l-[#ffc21a] bg-[var(--accent-amber-soft)] px-4 py-3 text-sm font-semibold text-[var(--accent-amber-text)]">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">
+                Waking up the live server, this can take up to 2 minutes
+              </span>
+            </div>
+            <span className="shrink-0 rounded-full border border-current/35 px-2.5 py-0.5 text-xs font-bold tabular-nums">
+              {wakingElapsedSec}s
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Featured home page stadium video banner */}
       <HeroVideoBanner match={match} status={status} />

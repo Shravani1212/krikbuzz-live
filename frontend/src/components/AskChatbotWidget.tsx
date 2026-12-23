@@ -290,6 +290,8 @@ export function AskChatbotWidget({ matchId }: { matchId: string }) {
                       src="/images/cricket-kit-3d.jpg"
                       alt=""
                       aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
                       draggable={false}
                       className="h-full w-full scale-[1.08] select-none object-cover object-center"
                     />

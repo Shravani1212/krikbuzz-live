@@ -189,7 +189,7 @@ export function ScoreboardHeader({
                 <div className="min-w-0 py-2">
                   <p className="kb-display truncate text-xl text-fg lg:text-2xl">{teamA}</p>
                   {battingTeam === teamA && (
-                    <span className="inline-block rounded bg-[#1e6bff] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                    <span className="inline-block rounded bg-[#1459e6] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
                       Batting
                     </span>
                   )}

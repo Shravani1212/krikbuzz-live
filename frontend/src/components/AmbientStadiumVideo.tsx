@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 /**
  * Subtle translucent stadium video pinned behind the glassmorphism UI.
- * Pauses when tab is hidden, skips loading under prefers-reduced-motion,
+ * Defers video load until after initial paint so mobile LCP stays fast,
+ * pauses when tab is hidden, skips loading under prefers-reduced-motion,
  * and uses theme-specific scrims so text contrast stays crisp in both themes.
  */
 export function AmbientStadiumVideo() {
@@ -12,6 +13,7 @@ export function AmbientStadiumVideo() {
       typeof window !== 'undefined' &&
       Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   );
+  const [shouldLoad, setShouldLoad] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
   useEffect(() => {
@@ -23,8 +25,14 @@ export function AmbientStadiumVideo() {
   }, []);
 
   useEffect(() => {
+    if (reducedMotion || videoFailed) return;
+    const timer = window.setTimeout(() => setShouldLoad(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [reducedMotion, videoFailed]);
+
+  useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (!el || !shouldLoad) return;
 
     const syncPlayback = () => {
       if (document.hidden || reducedMotion || videoFailed) {
@@ -37,11 +45,11 @@ export function AmbientStadiumVideo() {
     syncPlayback();
     document.addEventListener('visibilitychange', syncPlayback);
     return () => document.removeEventListener('visibilitychange', syncPlayback);
-  }, [reducedMotion, videoFailed]);
+  }, [reducedMotion, videoFailed, shouldLoad]);
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      {!videoFailed && !reducedMotion && (
+      {shouldLoad && !videoFailed && !reducedMotion && (
         <video
           ref={videoRef}
           src="/videos/hero-stadium.mp4"
@@ -49,7 +57,7 @@ export function AmbientStadiumVideo() {
           loop
           muted
           playsInline
-          preload="auto"
+          preload="none"
           onError={() => setVideoFailed(true)}
           className="kb-ambient-video h-full w-full select-none object-cover object-center"
         />
