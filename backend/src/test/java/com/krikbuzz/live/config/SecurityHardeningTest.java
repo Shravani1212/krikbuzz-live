@@ -23,10 +23,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SecurityHardeningTest {
 
-    private AppProperties propsWith(String jwtSecret, String adminPassword) {
+    private AppProperties propsWith(String jwtSecret, String adminEmail, String adminPassword) {
         return new AppProperties(
                 new AppProperties.Database("jdbc:postgresql://localhost:5432/krikbuzz", "postgres", "", 5),
-                new AppProperties.Security(jwtSecret, 3600, "admin@example.test", adminPassword),
+                new AppProperties.Security(jwtSecret, 3600, adminEmail, adminPassword),
                 new AppProperties.Cors("http://localhost:5173"),
                 new AppProperties.Gemini("", "gemini-2.0-flash", 10),
                 null,
@@ -35,20 +35,25 @@ class SecurityHardeningTest {
         );
     }
 
+    private AppProperties propsWith(String jwtSecret, String adminPassword) {
+        return propsWith(jwtSecret, "admin@example.test", adminPassword);
+    }
+
     @Test
     void validatorFailsFastOutsideLocalAndTestWhenSecretsMissing() {
         IllegalStateException ex = assertThrows(
                 IllegalStateException.class,
-                () -> SecurityPropertiesValidator.validate(propsWith("", ""), new String[]{"prod"})
+                () -> SecurityPropertiesValidator.validate(propsWith("", "", ""), new String[]{"prod"})
         );
         assertTrue(ex.getMessage().contains("JWT_SECRET"));
+        assertTrue(ex.getMessage().contains("ADMIN_EMAIL"));
         assertTrue(ex.getMessage().contains("ADMIN_PASSWORD"));
     }
 
     @Test
     void validatorAllowsMissingSecretsInLocalAndTestProfiles() {
-        assertDoesNotThrow(() -> SecurityPropertiesValidator.validate(propsWith("", ""), new String[]{"local"}));
-        assertDoesNotThrow(() -> SecurityPropertiesValidator.validate(propsWith("", ""), new String[]{"test"}));
+        assertDoesNotThrow(() -> SecurityPropertiesValidator.validate(propsWith("", "", ""), new String[]{"local"}));
+        assertDoesNotThrow(() -> SecurityPropertiesValidator.validate(propsWith("", "", ""), new String[]{"test"}));
     }
 
     @Test

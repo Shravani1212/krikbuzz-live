@@ -11,7 +11,7 @@ import java.util.Set;
 
 /**
  * Fails fast on startup outside the "local" and "test" profiles when required
- * security secrets (JWT_SECRET, ADMIN_PASSWORD) are missing or weak.
+ * security configuration (JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD) is missing or weak.
  */
 @Component
 public class SecurityPropertiesValidator {
@@ -37,6 +37,11 @@ public class SecurityPropertiesValidator {
             missing.add("JWT_SECRET");
         } else if (jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("JWT_SECRET must be at least 32 bytes long");
+        }
+
+        String adminEmail = security == null ? null : security.adminEmail();
+        if (adminEmail == null || adminEmail.isBlank()) {
+            missing.add("ADMIN_EMAIL");
         }
 
         String adminPassword = security == null ? null : security.adminPassword();

@@ -59,10 +59,10 @@ app:
     refresh-interval-ms: ${SNAPSHOT_REFRESH_INTERVAL_MS:5000}
 
   security:
-    jwt-secret: ${JWT_SECRET:}
+    jwt-secret: ${JWT_SECRET}
     jwt-expiration-seconds: ${JWT_EXPIRATION_SECONDS:86400}
-    admin-email: ${ADMIN_EMAIL:}
-    admin-password: ${ADMIN_PASSWORD:}
+    admin-email: ${ADMIN_EMAIL}
+    admin-password: ${ADMIN_PASSWORD}
 
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
@@ -81,7 +81,7 @@ app:
       commentary-max-per-minute: ${LLM_BUDGET_COMMENTARY_MAX_PER_MINUTE:4}
 
   groq:
-    api-key: ${GROQ_API_KEY:}
+    api-key: ${GROQ_API_KEY}
     model: ${GROQ_MODEL:openai/gpt-oss-20b}
     model-commentary: ${GROQ_MODEL_COMMENTARY:${GROQ_MODEL:openai/gpt-oss-20b}}
     model-moderation: ${GROQ_MODEL_MODERATION:${GROQ_MODEL:openai/gpt-oss-20b}}
@@ -90,7 +90,7 @@ app:
     base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1/chat/completions}
 
   gemini:
-    api-key: ${GEMINI_API_KEY:}
+    api-key: ${GEMINI_API_KEY}
     model: ${GEMINI_MODEL:gemini-2.0-flash}
     max-rpm: ${GEMINI_MAX_RPM:10}
 

@@ -84,7 +84,7 @@ A real-time cricket match centre built for mobile and desktop fans: ball-by-ball
 - Node.js 18+ and npm
 
 ### 1. Backend Configuration
-`backend/src/main/resources/application.yml` has **no secret defaults** for `JWT_SECRET`, `ADMIN_PASSWORD`, or `GEMINI_API_KEY`. Outside the `local` and `test` profiles, `SecurityPropertiesValidator` fails fast on startup if `JWT_SECRET` (must be >= 32 bytes) or `ADMIN_PASSWORD` is missing.
+`backend/src/main/resources/application.yml` has **no defaults** for `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GROQ_API_KEY`, or `GEMINI_API_KEY`. Outside the `local` and `test` profiles, `SecurityPropertiesValidator` fails fast on startup if `JWT_SECRET` (must be >= 32 bytes), `ADMIN_EMAIL`, or `ADMIN_PASSWORD` is missing.
 
 For local development, export environment variables or create the gitignored file `backend/src/main/resources/application-local.yml` (loaded via `spring.config.import: optional:classpath:application-local.yml`):
 
@@ -141,19 +141,31 @@ Defaults to `VITE_API_URL=http://localhost:8081` and `VITE_WS_URL=ws://localhost
 | `DB_IDLE_TIMEOUT_MS` | No | `300000` | HikariCP idle timeout |
 | `DB_MAX_LIFETIME_MS` | No | `1200000` | HikariCP max connection lifetime |
 | `DB_LEAK_DETECTION_THRESHOLD_MS` | No | `10000` | HikariCP leak detection threshold |
-| `JWT_SECRET` | **Yes** | *(empty)* | HMAC-SHA256 signing secret (`>= 32` bytes; fail-fast outside `local`/`test`) |
+| `JWT_SECRET` | **Yes** | *(none)* | HMAC-SHA256 signing secret (`>= 32` bytes; fail-fast outside `local`/`test`) |
 | `JWT_EXPIRATION_SECONDS` | No | `86400` | JWT TTL in seconds |
-| `ADMIN_EMAIL` | Yes | *(empty)* | Authoritative seeded admin login email |
-| `ADMIN_PASSWORD` | **Yes** | *(empty)* | Authoritative seeded admin password (fail-fast outside `local`/`test`) |
+| `ADMIN_EMAIL` | **Yes** | *(none)* | Authoritative seeded admin login email (fail-fast outside `local`/`test`) |
+| `ADMIN_PASSWORD` | **Yes** | *(none)* | Authoritative seeded admin password (fail-fast outside `local`/`test`) |
 | `CORS_ORIGINS` | Yes | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed HTTP & WS origins (trailing slashes stripped) |
-| `LLM_PROVIDER` | No | `groq` | Primary LLM provider (`groq` or `gemini`; automatically fails over to the other when `LLM_FALLBACK_ENABLED=true`) |
-| `LLM_FALLBACK_ENABLED` | No | `true` | Automatically fails over to the secondary provider (`Groq -> Gemini` or `Gemini -> Groq`) with a 60s cooldown on `429`/quota errors |
-| `GROQ_API_KEY` | No | *(empty)* | Groq API key (no default; falls back cleanly if unset) |
-| `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model name |
+| `LLM_PROVIDER` | No | `groq` | Primary LLM provider (`groq` or `gemini`; automatically fails over when `LLM_FALLBACK_ENABLED=true`) |
+| `LLM_FALLBACK_ENABLED` | No | `true` | Automatically fails over across configured models/providers with RPD/RPM-aware cooldowns |
+| `LLM_STARTUP_CHECK_ENABLED` | No | `true` | Enables delayed informational-only LLM startup self-check |
+| `LLM_STARTUP_CHECK_DELAY_SECONDS` | No | `45` | Delay before running the startup self-check |
+| `LLM_STARTUP_CHECK_TIMEOUT_SECONDS` | No | `10` | Per-provider timeout for the startup self-check |
+| `LLM_COMMENTARY_DAILY_MAX` | No | `25` | Max LLM commentary calls per day |
+| `LLM_SUMMARY_DAILY_MAX` | No | `6` | Max LLM innings summary calls per day |
+| `LLM_BUDGET_TOTAL_PER_MINUTE` | No | `9` | Shared per-minute LLM call budget |
+| `LLM_BUDGET_RESERVED_FOR_PRIORITY` | No | `5` | Per-minute budget reserved for Moderation & Ask |
+| `LLM_BUDGET_COMMENTARY_MAX_PER_MINUTE` | No | `4` | Max LLM commentary calls per minute |
+| `GROQ_API_KEY` | **Yes** | *(none)* | Groq API key (set to `""` to disable) |
+| `GROQ_MODEL` | No | `openai/gpt-oss-20b` | Default Groq model name |
+| `GROQ_MODEL_COMMENTARY` | No | `GROQ_MODEL` | Optional dedicated Groq model for commentary |
+| `GROQ_MODEL_MODERATION` | No | `GROQ_MODEL` | Optional dedicated Groq model for chat moderation |
+| `GROQ_MODEL_ASK` | No | `GROQ_MODEL` | Optional dedicated Groq model for Ask the Match |
+| `GROQ_MODEL_SUMMARY` | No | `GROQ_MODEL` | Optional dedicated Groq model for innings summaries |
 | `GROQ_BASE_URL` | No | `https://api.groq.com/openai/v1/chat/completions` | OpenAI-compatible chat completions endpoint |
-| `GEMINI_API_KEY` | No | *(empty)* | Optional Gemini key (used when `LLM_PROVIDER=gemini`) |
-| `GEMINI_MODEL` | No | `gemini-2.0-flash` | Gemini model name (when `LLM_PROVIDER=gemini`) |
-| `GEMINI_MAX_RPM` | No | `10` | Shared LLM rate-limit budget (requests/min) |
+| `GEMINI_API_KEY` | **Yes** | *(none)* | Gemini API key (set to `""` to disable) |
+| `GEMINI_MODEL` | No | `gemini-2.0-flash` | Gemini model name |
+| `GEMINI_MAX_RPM` | No | `10` | Legacy Gemini token-bucket RPM setting |
 | `COMMENTARY_AI_EVERY_N` | No | `4` | Call Gemini for every Nth ball (plus high-impact deliveries; `0` = high-impact only) |
 | `COMMENTARY_MAX_AGE_MS` | No | `10000` | Drop queued commentary jobs older than this to template |
 | `COMMENTARY_QUEUE_CAPACITY` | No | `64` | Bounded async commentary queue size |
