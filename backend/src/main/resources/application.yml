@@ -57,6 +57,7 @@ app:
 
   llm:
     provider: ${LLM_PROVIDER:groq}
+    fallback-enabled: ${LLM_FALLBACK_ENABLED:true}
 
   groq:
     api-key: ${GROQ_API_KEY:}

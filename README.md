@@ -146,7 +146,8 @@ Defaults to `VITE_API_URL=http://localhost:8081` and `VITE_WS_URL=ws://localhost
 | `ADMIN_EMAIL` | Yes | *(empty)* | Authoritative seeded admin login email |
 | `ADMIN_PASSWORD` | **Yes** | *(empty)* | Authoritative seeded admin password (fail-fast outside `local`/`test`) |
 | `CORS_ORIGINS` | Yes | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed HTTP & WS origins (trailing slashes stripped) |
-| `LLM_PROVIDER` | No | `groq` | Active LLM provider (`groq` or `gemini`) |
+| `LLM_PROVIDER` | No | `groq` | Primary LLM provider (`groq` or `gemini`; automatically fails over to the other when `LLM_FALLBACK_ENABLED=true`) |
+| `LLM_FALLBACK_ENABLED` | No | `true` | Automatically fails over to the secondary provider (`Groq -> Gemini` or `Gemini -> Groq`) with a 60s cooldown on `429`/quota errors |
 | `GROQ_API_KEY` | No | *(empty)* | Groq API key (no default; falls back cleanly if unset) |
 | `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model name |
 | `GROQ_BASE_URL` | No | `https://api.groq.com/openai/v1/chat/completions` | OpenAI-compatible chat completions endpoint |

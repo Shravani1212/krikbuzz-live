@@ -35,7 +35,7 @@ public record AppProperties(
             redis = new Redis(false, "redis://localhost:6379", "krikbuzz:match:");
         }
         if (llm == null) {
-            llm = new Llm("groq");
+            llm = new Llm("groq", true);
         }
         if (groq == null) {
             groq = new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions");
@@ -46,7 +46,7 @@ public record AppProperties(
                          Gemini gemini, Simulator simulator, WebSocket websocket,
                          Commentary commentary, Retention retention, Redis redis) {
         this(database, security, cors, gemini, simulator, websocket, commentary, retention, redis,
-                new Llm("groq"), new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions"));
+                new Llm("groq", true), new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions"));
     }
 
     public AppProperties(Database database, Security security, Cors cors,
@@ -222,10 +222,14 @@ public record AppProperties(
         }
     }
 
-    public record Llm(String provider) {
+    public record Llm(String provider, boolean fallbackEnabled) {
         @ConstructorBinding
         public Llm {
             if (provider == null || provider.isBlank()) provider = "groq";
+        }
+
+        public Llm(String provider) {
+            this(provider, true);
         }
     }
 
