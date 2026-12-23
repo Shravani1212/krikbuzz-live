@@ -105,12 +105,12 @@ public class CommentaryService {
 
     @Autowired
     public CommentaryService(BallRepository ballRepository,
-                             MatchHub matchHub,
-                             LlmClient geminiClient,
-                             LlmBudget llmBudget,
-                             ObjectMapper objectMapper,
-                             @Qualifier("commentaryExecutor") Executor commentaryExecutor,
-                             AppProperties props) {
+            MatchHub matchHub,
+            LlmClient geminiClient,
+            LlmBudget llmBudget,
+            ObjectMapper objectMapper,
+            @Qualifier("commentaryExecutor") Executor commentaryExecutor,
+            AppProperties props) {
         this(
                 ballRepository,
                 matchHub,
@@ -121,46 +121,45 @@ public class CommentaryService {
                 commentaryExecutor,
                 props.commentary() != null ? props.commentary().aiEveryN() : 4,
                 props.commentary() != null ? props.commentary().maxAgeMs() : 10_000L,
-                System::currentTimeMillis
-        );
+                System::currentTimeMillis);
     }
 
     CommentaryService(BallRepository ballRepository,
-                      MatchHub matchHub,
-                      LlmClient geminiClient,
-                      GeminiRateLimiter rateLimiter,
-                      ObjectMapper objectMapper,
-                      Executor commentaryExecutor,
-                      int aiEveryN,
-                      long maxAgeMs,
-                      LongSupplier clockMs) {
+            MatchHub matchHub,
+            LlmClient geminiClient,
+            GeminiRateLimiter rateLimiter,
+            ObjectMapper objectMapper,
+            Executor commentaryExecutor,
+            int aiEveryN,
+            long maxAgeMs,
+            LongSupplier clockMs) {
         this(ballRepository, matchHub, geminiClient, rateLimiter, null,
                 objectMapper, commentaryExecutor, aiEveryN, maxAgeMs, clockMs);
     }
 
     CommentaryService(BallRepository ballRepository,
-                      MatchHub matchHub,
-                      LlmClient geminiClient,
-                      LlmBudget llmBudget,
-                      ObjectMapper objectMapper,
-                      Executor commentaryExecutor,
-                      int aiEveryN,
-                      long maxAgeMs,
-                      LongSupplier clockMs) {
+            MatchHub matchHub,
+            LlmClient geminiClient,
+            LlmBudget llmBudget,
+            ObjectMapper objectMapper,
+            Executor commentaryExecutor,
+            int aiEveryN,
+            long maxAgeMs,
+            LongSupplier clockMs) {
         this(ballRepository, matchHub, geminiClient, null, llmBudget,
                 objectMapper, commentaryExecutor, aiEveryN, maxAgeMs, clockMs);
     }
 
     private CommentaryService(BallRepository ballRepository,
-                              MatchHub matchHub,
-                              LlmClient geminiClient,
-                              GeminiRateLimiter rateLimiter,
-                              LlmBudget llmBudget,
-                              ObjectMapper objectMapper,
-                              Executor commentaryExecutor,
-                              int aiEveryN,
-                              long maxAgeMs,
-                              LongSupplier clockMs) {
+            MatchHub matchHub,
+            LlmClient geminiClient,
+            GeminiRateLimiter rateLimiter,
+            LlmBudget llmBudget,
+            ObjectMapper objectMapper,
+            Executor commentaryExecutor,
+            int aiEveryN,
+            long maxAgeMs,
+            LongSupplier clockMs) {
         this.ballRepository = ballRepository;
         this.matchHub = matchHub;
         this.geminiClient = geminiClient;
@@ -174,7 +173,8 @@ public class CommentaryService {
     }
 
     /**
-     * Non-blocking entry point called AFTER the ball has been committed and broadcast.
+     * Non-blocking entry point called AFTER the ball has been committed and
+     * broadcast.
      * Drops immediately to a template line if the bounded queue is full.
      */
     public void enqueue(String matchId, BallDto ball) {
@@ -264,7 +264,13 @@ public class CommentaryService {
     }
 
     boolean isHighImpact(BallDto ball) {
-        if (ball.wicket()) return true;
+        if (ball.wicket())
+            return true;
+        if (ball.runsBatter() == 4 || ball.runsBatter() == 6)
+            return true;
+        if ("NO_BALL".equals(ball.extraType()))
+            return true;
+        return ball.legal() && ball.ballInOver() == 6;
         return ball.runsBatter() == 4 || ball.runsBatter() == 6;
     }
 
@@ -279,8 +285,7 @@ public class CommentaryService {
                 counts.commentary(),
                 llmBudget.commentaryDailyMax(),
                 counts.summary(),
-                llmBudget.summaryDailyMax()
-        );
+                llmBudget.summaryDailyMax());
     }
 
     private boolean tryAcquireBudget() {
@@ -306,7 +311,8 @@ public class CommentaryService {
         String[] words = cleaned.split("\\s+");
         StringBuilder prefix = new StringBuilder();
         for (int i = 0; i < MAX_WORDS; i++) {
-            if (i > 0) prefix.append(' ');
+            if (i > 0)
+                prefix.append(' ');
             prefix.append(words[i]);
         }
         String head = prefix.toString();
@@ -352,6 +358,7 @@ public class CommentaryService {
 
             String ballJson = objectMapper.writeValueAsString(data);
             String prompt = "Ball data and score snapshot:\n" + ballJson;
+            String raw = geminiClient.generateText(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
             String raw = geminiClient instanceof TaskRoutingLlmClient
                     ? geminiClient.generateTextForTask(LlmBudget.Category.COMMENTARY, SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT)
                     : geminiClient.generateText(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
@@ -385,6 +392,7 @@ public class CommentaryService {
             return Optional.of(cleaned);
         } catch (Exception ex) {
             String msg = ex.getMessage() == null ? "" : ex.getMessage();
+            if (msg.contains("HTTP 429") || msg.contains("rate_limit")) {
             if (!(geminiClient instanceof TaskRoutingLlmClient)
                     && (ex instanceof LlmRateLimitException || msg.contains("HTTP 429") || msg.contains("rate_limit"))) {
                 long until = clockMs.getAsLong() + RATE_LIMIT_COOLDOWN_MS;
@@ -466,10 +474,22 @@ public class CommentaryService {
         }
     }
 
-    public long aiCount() { return aiCount.get(); }
-    public long templateCount() { return templateCount.get(); }
-    public long rejectedCount() { return rejectedCount.get(); }
-    public long staleDroppedCount() { return staleDroppedCount.get(); }
+    public long aiCount() {
+        return aiCount.get();
+    }
 
-    public record CommentaryMessage(String type, int seq, String text) {}
+    public long templateCount() {
+        return templateCount.get();
+    }
+
+    public long rejectedCount() {
+        return rejectedCount.get();
+    }
+
+    public long staleDroppedCount() {
+        return staleDroppedCount.get();
+    }
+
+    public record CommentaryMessage(String type, int seq, String text) {
+    }
 }
