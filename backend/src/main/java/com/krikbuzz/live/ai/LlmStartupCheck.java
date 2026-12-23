@@ -1,7 +1,10 @@
 package com.krikbuzz.live.ai;
 
+import com.krikbuzz.live.config.AppProperties;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,11 +13,14 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Runs a non-blocking startup self-check against configured LLM provider(s) so Render/local logs
- * immediately show "LLM <provider>/<model> OK" or the exact failure, and pre-applies cooldown
- * if a provider returns 401/403/404/429.
+ * Runs a delayed, informational-only startup self-check against configured LLM provider(s)
+ * so Render/local logs show "LLM <provider>/<model> OK" or the exact failure.
+ * Never puts any provider into cooldown.
  */
 @Component
 @Order(10)
@@ -22,46 +28,79 @@ import java.util.List;
 public class LlmStartupCheck implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(LlmStartupCheck.class);
-    private static final Duration SELF_CHECK_TIMEOUT = Duration.ofSeconds(3);
+    static final int DEFAULT_DELAY_SECONDS = 45;
+    static final int DEFAULT_TIMEOUT_SECONDS = 10;
 
     private final LlmClient llmClient;
+    private final int delaySeconds;
+    private final Duration timeout;
+    private final ScheduledExecutorService scheduler;
 
-    public LlmStartupCheck(LlmClient llmClient) {
+    @Autowired
+    public LlmStartupCheck(LlmClient llmClient, AppProperties props) {
+        this(
+                llmClient,
+                props.llm() != null ? props.llm().startupCheckDelaySeconds() : DEFAULT_DELAY_SECONDS,
+                Duration.ofSeconds(props.llm() != null ? props.llm().startupCheckTimeoutSeconds() : DEFAULT_TIMEOUT_SECONDS)
+        );
+    }
+
+    LlmStartupCheck(LlmClient llmClient) {
+        this(llmClient, DEFAULT_DELAY_SECONDS, Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS));
+    }
+
+    LlmStartupCheck(LlmClient llmClient, int delaySeconds, Duration timeout) {
         this.llmClient = llmClient;
+        this.delaySeconds = Math.max(0, delaySeconds);
+        this.timeout = timeout;
+        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "llm-startup-check");
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        Thread t = new Thread(this::runSelfCheck, "llm-startup-check");
-        t.setDaemon(true);
-        t.start();
+        scheduler.schedule(this::runSelfCheck, delaySeconds, TimeUnit.SECONDS);
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        scheduler.shutdownNow();
+    }
+
+    int delaySeconds() {
+        return delaySeconds;
+    }
+
+    Duration timeout() {
+        return timeout;
     }
 
     void runSelfCheck() {
         if (llmClient instanceof FallbackLlmClient fallback) {
             List<FallbackLlmClient.NamedProvider> chain = fallback.providers();
             for (FallbackLlmClient.NamedProvider p : chain) {
-                checkOne(p.name(), p.client(), fallback);
+                checkOne(p.name(), p.client());
             }
         } else {
-            checkOne(inferName(llmClient), llmClient, null);
+            checkOne(inferName(llmClient), llmClient);
         }
     }
 
-    private void checkOne(String provider, LlmClient client, FallbackLlmClient fallback) {
+    private void checkOne(String provider, LlmClient client) {
         String model = client.model();
         if (!client.isConfigured()) {
             log.info("LLM {}/{} SKIPPED (API key not configured)", provider, model);
             return;
         }
         try {
-            String reply = client.generateText("Reply with the single word OK.", "Ping", SELF_CHECK_TIMEOUT);
+            String reply = client.generateText("Reply with the single word OK.", "Ping", timeout);
             log.info("LLM {}/{} OK (replyLen={})", provider, model, reply == null ? 0 : reply.length());
         } catch (Exception ex) {
+            // Informational only: never put any provider into cooldown from the startup check.
             log.warn("LLM {}/{} FAILED: {}", provider, model, ex.getMessage());
-            if (fallback != null) {
-                fallback.recordFailure(provider, ex);
-            }
         }
     }
 

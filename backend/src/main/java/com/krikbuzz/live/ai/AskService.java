@@ -137,7 +137,18 @@ public class AskService {
     private final ScoreboardService scoreboardService;
     private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
+    private final LlmBudget llmBudget;
     private final ObjectMapper objectMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AskService(MatchRepository matchRepository,
+                      BallRepository ballRepository,
+                      ScoreboardService scoreboardService,
+                      LlmClient geminiClient,
+                      LlmBudget llmBudget,
+                      ObjectMapper objectMapper) {
+        this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget, objectMapper);
+    }
 
     public AskService(MatchRepository matchRepository,
                       BallRepository ballRepository,
@@ -145,12 +156,30 @@ public class AskService {
                       LlmClient geminiClient,
                       GeminiRateLimiter rateLimiter,
                       ObjectMapper objectMapper) {
+        this(matchRepository, ballRepository, scoreboardService, geminiClient, rateLimiter, null, objectMapper);
+    }
+
+    private AskService(MatchRepository matchRepository,
+                       BallRepository ballRepository,
+                       ScoreboardService scoreboardService,
+                       LlmClient geminiClient,
+                       GeminiRateLimiter rateLimiter,
+                       LlmBudget llmBudget,
+                       ObjectMapper objectMapper) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.scoreboardService = scoreboardService;
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
+        this.llmBudget = llmBudget;
         this.objectMapper = objectMapper;
+    }
+
+    private boolean tryAcquireAskBudget() {
+        if (llmBudget != null) {
+            return llmBudget.tryAcquire(LlmBudget.Category.ASK);
+        }
+        return rateLimiter == null || rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH);
     }
 
     @Transactional(readOnly = true)
@@ -237,7 +266,7 @@ public class AskService {
         if (!geminiClient.isConfigured()) {
             fallbackReason = "gemini_unconfigured";
             log.info("Gemini Ask router skipped reason={}", fallbackReason);
-        } else if (!rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH)) {
+        } else if (!tryAcquireAskBudget()) {
             fallbackReason = "rate_limited";
             log.warn("Gemini Ask router skipped reason={}", fallbackReason);
         } else {
@@ -884,8 +913,8 @@ public class AskService {
         if (!geminiClient.isConfigured()) {
             return Optional.empty();
         }
-        if (!rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH)) {
-            log.warn("Gemini Ask phraser skipped: shared Gemini rate limit exceeded");
+        if (!tryAcquireAskBudget()) {
+            log.warn("Gemini Ask phraser skipped: shared LLM budget exceeded");
             return Optional.empty();
         }
         try {

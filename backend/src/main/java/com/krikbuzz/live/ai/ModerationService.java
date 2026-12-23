@@ -81,17 +81,37 @@ public class ModerationService {
 
     private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
+    private final LlmBudget llmBudget;
     private final ObjectMapper objectMapper;
 
     @Autowired
+    public ModerationService(LlmClient geminiClient, LlmBudget llmBudget, ObjectMapper objectMapper) {
+        this(geminiClient, null, llmBudget, objectMapper);
+    }
+
     public ModerationService(LlmClient geminiClient, GeminiRateLimiter rateLimiter, ObjectMapper objectMapper) {
-        this.geminiClient = geminiClient;
-        this.rateLimiter = rateLimiter;
-        this.objectMapper = objectMapper;
+        this(geminiClient, rateLimiter, null, objectMapper);
     }
 
     public ModerationService(LlmClient geminiClient, ObjectMapper objectMapper) {
-        this(geminiClient, null, objectMapper);
+        this(geminiClient, null, null, objectMapper);
+    }
+
+    private ModerationService(LlmClient geminiClient,
+                              GeminiRateLimiter rateLimiter,
+                              LlmBudget llmBudget,
+                              ObjectMapper objectMapper) {
+        this.geminiClient = geminiClient;
+        this.rateLimiter = rateLimiter;
+        this.llmBudget = llmBudget;
+        this.objectMapper = objectMapper;
+    }
+
+    private boolean tryAcquireModerationBudget() {
+        if (llmBudget != null) {
+            return llmBudget.tryAcquire(LlmBudget.Category.MODERATION);
+        }
+        return rateLimiter == null || rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH);
     }
 
     public ModerationResult moderate(String rawText) {
@@ -106,8 +126,8 @@ public class ModerationService {
             log.warn("GEMINI_API_KEY not configured; relying on local chat moderation only");
             return ModerationResult.allow();
         }
-        if (rateLimiter != null && !rateLimiter.tryAcquire(GeminiRateLimiter.Priority.HIGH)) {
-            log.warn("Gemini rate limit reached during moderation; falling back to local check");
+        if (!tryAcquireModerationBudget()) {
+            log.warn("LLM budget reached during moderation; falling back to local check");
             return ModerationResult.allow();
         }
         try {

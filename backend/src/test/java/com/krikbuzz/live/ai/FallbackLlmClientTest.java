@@ -178,12 +178,50 @@ class FallbackLlmClientTest {
         appender.start();
         logger.addAppender(appender);
         try {
-            new LlmStartupCheck(new FallbackLlmClient(
-                    List.of(new FallbackLlmClient.NamedProvider("groq", groq)))).runSelfCheck();
+            LlmStartupCheck check = new LlmStartupCheck(new FallbackLlmClient(
+                    List.of(new FallbackLlmClient.NamedProvider("groq", groq))));
+            assertEquals(45, check.delaySeconds());
+            assertEquals(Duration.ofSeconds(10), check.timeout());
+            check.runSelfCheck();
             assertTrue(appender.list.stream()
                     .anyMatch(e -> e.getFormattedMessage().contains("LLM groq/openai/gpt-oss-20b OK")));
         } finally {
             logger.detachAppender(appender);
         }
+    }
+
+    @Test
+    void startupSelfCheckIsInformationalOnlyAndNeverTriggersCooldown() throws Exception {
+        LlmClient groq = mock(LlmClient.class);
+        when(groq.isConfigured()).thenReturn(true);
+        when(groq.model()).thenReturn("openai/gpt-oss-20b");
+        when(groq.generateText(anyString(), anyString(), any()))
+                .thenThrow(new RuntimeException("Groq HTTP 404 (not_found): model missing"))
+                .thenReturn("recovered");
+
+        FallbackLlmClient chain = new FallbackLlmClient(
+                List.of(new FallbackLlmClient.NamedProvider("groq", groq)),
+                60_000L,
+                10 * 60_000L,
+                () -> 1_000L
+        );
+
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(LlmStartupCheck.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            new LlmStartupCheck(chain).runSelfCheck();
+            assertTrue(appender.list.stream()
+                    .anyMatch(e -> e.getFormattedMessage().contains("LLM groq/openai/gpt-oss-20b FAILED: Groq HTTP 404")));
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        // Because the self-check is informational only, groq is NOT in cooldown and is called directly next.
+        assertEquals("recovered", chain.generateText("sys", "hi", Duration.ofSeconds(3)));
+        verify(groq, times(2)).generateText(anyString(), anyString(), any());
     }
 }

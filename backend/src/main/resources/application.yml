@@ -11,6 +11,8 @@ server:
 spring:
   application:
     name: krikbuzz-live
+  main:
+    lazy-initialization: false
   config:
     import: optional:classpath:application-local.yml
   jpa:
@@ -19,12 +21,22 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        temp:
+          use_jdbc_metadata_defaults: false
         jdbc:
           time_zone: UTC
+          batch_size: 20
+        order_inserts: true
+        query:
+          plan_cache_max_size: 256
   flyway:
     enabled: true
     locations: classpath:db/migration
   data:
+    jpa:
+      repositories:
+        bootstrap-mode: deferred
     redis:
       repositories:
         enabled: false
@@ -59,6 +71,12 @@ app:
     provider: ${LLM_PROVIDER:groq}
     fallback-enabled: ${LLM_FALLBACK_ENABLED:true}
     startup-check-enabled: ${LLM_STARTUP_CHECK_ENABLED:true}
+    startup-check-delay-seconds: ${LLM_STARTUP_CHECK_DELAY_SECONDS:45}
+    startup-check-timeout-seconds: ${LLM_STARTUP_CHECK_TIMEOUT_SECONDS:10}
+    budget:
+      total-per-minute: ${LLM_BUDGET_TOTAL_PER_MINUTE:9}
+      reserved-for-priority: ${LLM_BUDGET_RESERVED_FOR_PRIORITY:5}
+      commentary-max-per-minute: ${LLM_BUDGET_COMMENTARY_MAX_PER_MINUTE:4}
 
   groq:
     api-key: ${GROQ_API_KEY:}

@@ -37,6 +37,7 @@ public class InningsSummaryService {
     private final InningsSummaryRepository summaryRepository;
     private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
+    private final LlmBudget llmBudget;
     private final MatchHub matchHub;
     private final ObjectMapper objectMapper;
     private final Executor executor;
@@ -45,17 +46,46 @@ public class InningsSummaryService {
     public InningsSummaryService(BallRepository ballRepository,
                                  InningsSummaryRepository summaryRepository,
                                  LlmClient geminiClient,
-                                 GeminiRateLimiter rateLimiter,
+                                 LlmBudget llmBudget,
                                  MatchHub matchHub,
                                  ObjectMapper objectMapper,
                                  @Qualifier("commentaryExecutor") Executor executor) {
+        this(ballRepository, summaryRepository, geminiClient, null, llmBudget, matchHub, objectMapper, executor);
+    }
+
+    public InningsSummaryService(BallRepository ballRepository,
+                                 InningsSummaryRepository summaryRepository,
+                                 LlmClient geminiClient,
+                                 GeminiRateLimiter rateLimiter,
+                                 MatchHub matchHub,
+                                 ObjectMapper objectMapper,
+                                 Executor executor) {
+        this(ballRepository, summaryRepository, geminiClient, rateLimiter, null, matchHub, objectMapper, executor);
+    }
+
+    private InningsSummaryService(BallRepository ballRepository,
+                                  InningsSummaryRepository summaryRepository,
+                                  LlmClient geminiClient,
+                                  GeminiRateLimiter rateLimiter,
+                                  LlmBudget llmBudget,
+                                  MatchHub matchHub,
+                                  ObjectMapper objectMapper,
+                                  Executor executor) {
         this.ballRepository = ballRepository;
         this.summaryRepository = summaryRepository;
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
+        this.llmBudget = llmBudget;
         this.matchHub = matchHub;
         this.objectMapper = objectMapper;
         this.executor = executor;
+    }
+
+    private boolean tryAcquireSummaryBudget() {
+        if (llmBudget != null) {
+            return llmBudget.tryAcquire(LlmBudget.Category.SUMMARY);
+        }
+        return rateLimiter == null || rateLimiter.tryAcquire(GeminiRateLimiter.Priority.LOW);
     }
 
     /**
@@ -228,8 +258,8 @@ public class InningsSummaryService {
                     matchId, gameNumber, innings);
             return Optional.empty();
         }
-        if (!rateLimiter.tryAcquire(GeminiRateLimiter.Priority.LOW)) {
-            log.warn("Gemini rate limit reached during innings summary; using template");
+        if (!tryAcquireSummaryBudget()) {
+            log.warn("LLM budget reached during innings summary; using template");
             return Optional.empty();
         }
         try {

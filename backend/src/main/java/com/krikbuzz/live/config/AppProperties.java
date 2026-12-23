@@ -222,14 +222,41 @@ public record AppProperties(
         }
     }
 
-    public record Llm(String provider, boolean fallbackEnabled) {
+    public record Llm(
+            String provider,
+            boolean fallbackEnabled,
+            boolean startupCheckEnabled,
+            int startupCheckDelaySeconds,
+            int startupCheckTimeoutSeconds,
+            LlmBudgetConfig budget
+    ) {
         @ConstructorBinding
         public Llm {
             if (provider == null || provider.isBlank()) provider = "groq";
+            if (startupCheckDelaySeconds < 0) startupCheckDelaySeconds = 45;
+            if (startupCheckTimeoutSeconds <= 0) startupCheckTimeoutSeconds = 10;
+            if (budget == null) budget = new LlmBudgetConfig(9, 5, 4);
+        }
+
+        public Llm(String provider, boolean fallbackEnabled) {
+            this(provider, fallbackEnabled, true, 45, 10, new LlmBudgetConfig(9, 5, 4));
         }
 
         public Llm(String provider) {
-            this(provider, true);
+            this(provider, true, true, 45, 10, new LlmBudgetConfig(9, 5, 4));
+        }
+    }
+
+    public record LlmBudgetConfig(
+            int totalPerMinute,
+            int reservedForPriority,
+            int commentaryMaxPerMinute
+    ) {
+        @ConstructorBinding
+        public LlmBudgetConfig {
+            if (totalPerMinute <= 0) totalPerMinute = 9;
+            if (reservedForPriority < 0) reservedForPriority = 5;
+            if (commentaryMaxPerMinute < 0) commentaryMaxPerMinute = 4;
         }
     }
 

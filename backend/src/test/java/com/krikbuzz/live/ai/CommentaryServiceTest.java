@@ -46,7 +46,7 @@ class CommentaryServiceTest {
         assertTrue(svc.isHighImpact(ball(1, 6, ExtraType.NONE, true, 1, false)));    // six
         assertTrue(svc.isHighImpact(ball(1, 0, ExtraType.NO_BALL, false, 1, false))); // no-ball
         assertTrue(svc.isHighImpact(ball(1, 0, ExtraType.NONE, true, 6, false)));    // last ball of over
-        assertTrue(svc.isHighImpact(ball(4, 1, ExtraType.NONE, true, 2, false)));    // every 4th ball
+        assertFalse(svc.isHighImpact(ball(4, 1, ExtraType.NONE, true, 2, false)));   // routine 4th ball -> template_budget
         assertFalse(svc.isHighImpact(ball(3, 1, ExtraType.NONE, true, 2, false)));   // routine single
     }
 
@@ -101,11 +101,26 @@ class CommentaryServiceTest {
         assertEquals(1, svc.rejectedCount());
         assertEquals(1, svc.templateCount());
 
-        // Overlong (>25 words) output rejected
+        // Overlong (26..35 words) WITH NO sentence break inside 25 words rejected
         doReturn("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix")
                 .when(gemini).generateText(anyString(), anyString(), any());
         svc.enqueue("demo", ball(2, 6, ExtraType.NONE, true, 2, false));
         assertEquals(2, svc.rejectedCount());
+
+        // 28 words WITH a sentence boundary within the first 25 words (and a decimal like 0.3) -> trimmed, NOT rejected
+        doReturn("Kohli smashes Starc for 6 runs and the score moves to 24/1 after 0.3 overs. Extra filler words continue beyond the limit for testing trimming behavior here now.")
+                .when(gemini).generateText(anyString(), anyString(), any());
+        svc.enqueue("demo", ball(6, 6, ExtraType.NONE, true, 3, false));
+        assertEquals(1, svc.aiCount());
+        assertEquals(2, svc.rejectedCount());
+        verify(repo).updateCommentary("demo", 6,
+                "Kohli smashes Starc for 6 runs and the score moves to 24/1 after 0.3 overs.");
+
+        // >35 words rejected even if it contains a sentence boundary
+        doReturn("Kohli hits 4. one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven twentyeight twentynine thirty thirtyone thirtytwo thirtythree thirtyfour")
+                .when(gemini).generateText(anyString(), anyString(), any());
+        svc.enqueue("demo", ball(7, 4, ExtraType.NONE, true, 4, false));
+        assertEquals(3, svc.rejectedCount());
 
         // Stale job (>10s old) skips Gemini completely
         clearInvocations(gemini);
@@ -161,5 +176,50 @@ class CommentaryServiceTest {
         svc.enqueue("demo", ball(4, 6, ExtraType.NONE, true, 4, false));
         verify(llm, times(2)).generateText(anyString(), anyString(), any());
         assertEquals(1, svc.aiCount());
+    }
+
+    @Test
+    void logsTemplateBudgetForRoutineBallsAndWhenLlmBudgetIsExhausted() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        MatchHub hub = mock(MatchHub.class);
+        when(hub.connectedCount("demo")).thenReturn(1);
+        LlmClient llm = mock(LlmClient.class);
+        when(llm.isConfigured()).thenReturn(true);
+        when(llm.generateText(anyString(), anyString(), any()))
+                .thenReturn("Kohli hits Starc for 4 runs. Score 24/1.");
+
+        AtomicLong clock = new AtomicLong(1_000L);
+        LlmBudget budget = new LlmBudget(9, 5, 4, clock::get);
+        CommentaryService svc = new CommentaryService(
+                repo, hub, llm, budget, objectMapper, Runnable::run, 4, 10_000L, clock::get);
+
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(CommentaryService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            // Routine ball -> template_budget, zero LLM calls
+            svc.enqueue("demo", ball(4, 1, ExtraType.NONE, true, 2, false));
+            verify(llm, never()).generateText(anyString(), anyString(), any());
+
+            // 4 high-impact balls consume commentary cap (4/min)
+            for (int i = 1; i <= 4; i++) {
+                svc.enqueue("demo", ball(10 + i, 4, ExtraType.NONE, true, i, false));
+            }
+            verify(llm, times(4)).generateText(anyString(), anyString(), any());
+
+            // 5th high-impact ball hits budget -> template_budget, LLM not called
+            svc.enqueue("demo", ball(15, 6, ExtraType.NONE, true, 5, false));
+            verify(llm, times(4)).generateText(anyString(), anyString(), any());
+
+            assertTrue(appender.list.stream()
+                    .anyMatch(e -> e.getFormattedMessage().contains("commentary path=template_budget seq=4 ")));
+            assertTrue(appender.list.stream()
+                    .anyMatch(e -> e.getFormattedMessage().contains("commentary path=template_budget seq=15 ")));
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 }
