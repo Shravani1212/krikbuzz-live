@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonEncoding;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.live.common.ApiException;
+import com.krikbuzz.live.config.ReplayConnectionGuard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,51 +25,125 @@ public class MatchService {
     private final BallRepository ballRepository;
     private final ScoreboardService scoreboardService;
     private final ObjectMapper objectMapper;
+    private final MatchSnapshotStore snapshotStore;
+    private final ReplayConnectionGuard replayGuard;
 
+    @Autowired
     public MatchService(MatchRepository matchRepository,
                         BallRepository ballRepository,
                         ScoreboardService scoreboardService,
-                        ObjectMapper objectMapper) {
+                        ObjectMapper objectMapper,
+                        MatchSnapshotStore snapshotStore,
+                        ReplayConnectionGuard replayGuard) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.scoreboardService = scoreboardService;
         this.objectMapper = objectMapper;
+        this.snapshotStore = snapshotStore;
+        this.replayGuard = replayGuard;
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Convenience constructor for focused unit tests.
+     */
+    public MatchService(MatchRepository matchRepository,
+                        BallRepository ballRepository,
+                        ScoreboardService scoreboardService,
+                        ObjectMapper objectMapper) {
+        this(matchRepository, ballRepository, scoreboardService, objectMapper, null, null);
+    }
+
     public List<MatchDto> listMatches() {
+        if (snapshotStore != null) {
+            return snapshotStore.listMatchDtos();
+        }
         return matchRepository.findAll().stream()
                 .map(this::toDto)
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public MatchDto getMatch(String matchId) {
+        if (snapshotStore != null) {
+            return snapshotStore.getSnapshot(matchId)
+                    .map(MatchSnapshotStore.MatchSnapshot::toDto)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND",
+                            "Match not found: " + matchId));
+        }
         Match match = findMatchOrThrow(matchId);
         return toDto(match);
     }
 
-    public List<BallDto> getBallsSince(String matchId, int since) {
+    public MatchSnapshotStore.CachedResponse getListCachedResponse() {
+        if (snapshotStore != null) {
+            return snapshotStore.getListResponse();
+        }
+        try {
+            byte[] bytes = objectMapper.writeValueAsBytes(java.util.Map.of("matches", listMatches()));
+            return new MatchSnapshotStore.CachedResponse(bytes, "\"" + Integer.toHexString(java.util.Arrays.hashCode(bytes)) + "\"");
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to serialize matches response", ex);
+        }
+    }
+
+    public MatchSnapshotStore.CachedResponse getMatchCachedResponse(String matchId) {
+        if (snapshotStore != null) {
+            return snapshotStore.getMatchResponse(matchId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MATCH_NOT_FOUND",
+                            "Match not found: " + matchId));
+        }
+        try {
+            byte[] bytes = objectMapper.writeValueAsBytes(getMatch(matchId));
+            return new MatchSnapshotStore.CachedResponse(bytes, "\"" + Integer.toHexString(java.util.Arrays.hashCode(bytes)) + "\"");
+        } catch (ApiException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to serialize match response", ex);
+        }
+    }
+
+    public boolean matchExistsFast(String matchId) {
+        if (snapshotStore != null && snapshotStore.exists(matchId)) {
+            return true;
+        }
         findMatchOrThrow(matchId);
-        int pageSize = DEFAULT_PAGE_SIZE;
-        int cursor = Math.max(since, 0);
-        long serverTs = System.currentTimeMillis();
-        List<BallDto> result = new ArrayList<>();
-        while (true) {
-            List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
-                    matchId, cursor, PageRequest.of(0, pageSize));
-            if (page.isEmpty()) {
-                break;
-            }
-            for (Ball b : page) {
-                result.add(BallDto.from(b, null, serverTs));
-            }
-            cursor = page.get(page.size() - 1).getSeq();
-            if (page.size() < pageSize) {
-                break;
+        return true;
+    }
+
+    public List<BallDto> getBallsSince(String matchId, int since) {
+        matchExistsFast(matchId);
+        boolean acquired = false;
+        if (replayGuard != null) {
+            acquired = replayGuard.tryAcquire("http-balls:" + matchId);
+            if (!acquired) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "REPLAY_BUSY",
+                        "Replay capacity temporarily busy; please retry.", 1);
             }
         }
-        return result;
+        try {
+            int pageSize = DEFAULT_PAGE_SIZE;
+            int cursor = Math.max(since, 0);
+            long serverTs = System.currentTimeMillis();
+            List<BallDto> result = new ArrayList<>();
+            while (true) {
+                List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
+                        matchId, cursor, PageRequest.of(0, pageSize));
+                if (page.isEmpty()) {
+                    break;
+                }
+                for (Ball b : page) {
+                    result.add(BallDto.from(b, null, serverTs));
+                }
+                cursor = page.get(page.size() - 1).getSeq();
+                if (page.size() < pageSize) {
+                    break;
+                }
+            }
+            return result;
+        } finally {
+            if (acquired) {
+                replayGuard.release();
+            }
+        }
     }
 
     /**
@@ -75,34 +151,48 @@ public class MatchService {
      * histories (e.g. 50,000+ balls) never load completely into heap memory or pin a DB connection.
      */
     public void streamBallsSince(String matchId, int since, int pageSize, OutputStream outputStream) throws IOException {
-        int effectivePageSize = Math.max(1, pageSize);
-        int cursor = Math.max(since, 0);
-        long serverTs = System.currentTimeMillis();
-
-        try (JsonGenerator gen = objectMapper.getFactory().createGenerator(outputStream, JsonEncoding.UTF8)) {
-            gen.disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET);
-            gen.setCodec(objectMapper);
-            gen.writeStartObject();
-            gen.writeArrayFieldStart("balls");
-
-            while (true) {
-                List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
-                        matchId, cursor, PageRequest.of(0, effectivePageSize));
-                if (page.isEmpty()) {
-                    break;
-                }
-                for (Ball b : page) {
-                    objectMapper.writeValue(gen, BallDto.from(b, null, serverTs));
-                }
-                cursor = page.get(page.size() - 1).getSeq();
-                if (page.size() < effectivePageSize) {
-                    break;
-                }
+        boolean acquired = false;
+        if (replayGuard != null) {
+            acquired = replayGuard.tryAcquire("http-stream-balls:" + matchId);
+            if (!acquired) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "REPLAY_BUSY",
+                        "Replay capacity temporarily busy; please retry.", 1);
             }
+        }
+        try {
+            int effectivePageSize = Math.max(1, pageSize);
+            int cursor = Math.max(since, 0);
+            long serverTs = System.currentTimeMillis();
 
-            gen.writeEndArray();
-            gen.writeEndObject();
-            gen.flush();
+            try (JsonGenerator gen = objectMapper.getFactory().createGenerator(outputStream, JsonEncoding.UTF8)) {
+                gen.disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET);
+                gen.setCodec(objectMapper);
+                gen.writeStartObject();
+                gen.writeArrayFieldStart("balls");
+
+                while (true) {
+                    List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
+                            matchId, cursor, PageRequest.of(0, effectivePageSize));
+                    if (page.isEmpty()) {
+                        break;
+                    }
+                    for (Ball b : page) {
+                        objectMapper.writeValue(gen, BallDto.from(b, null, serverTs));
+                    }
+                    cursor = page.get(page.size() - 1).getSeq();
+                    if (page.size() < effectivePageSize) {
+                        break;
+                    }
+                }
+
+                gen.writeEndArray();
+                gen.writeEndObject();
+                gen.flush();
+            }
+        } finally {
+            if (acquired) {
+                replayGuard.release();
+            }
         }
     }
 

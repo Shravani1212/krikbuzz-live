@@ -3,6 +3,7 @@ package com.krikbuzz.live.ws;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.live.config.AppProperties;
+import com.krikbuzz.live.config.ReplayConnectionGuard;
 import com.krikbuzz.live.match.Ball;
 import com.krikbuzz.live.match.BallDto;
 import com.krikbuzz.live.match.BallRepository;
@@ -37,6 +38,7 @@ public class MatchHub {
     private final Executor sendExecutor;
     private final ObjectProvider<MatchEventBus> eventBusProvider;
     private final MatchEventBus directEventBus;
+    private final ReplayConnectionGuard replayGuard;
     private final int replayCacheSize;
     private final int replayPageSize;
     private final int maxSessionBufferSize;
@@ -53,12 +55,14 @@ public class MatchHub {
                     ObjectMapper objectMapper,
                     AppProperties props,
                     @Qualifier("wsSendExecutor") Executor sendExecutor,
-                    ObjectProvider<MatchEventBus> eventBusProvider) {
+                    ObjectProvider<MatchEventBus> eventBusProvider,
+                    ReplayConnectionGuard replayGuard) {
         this.ballRepository = ballRepository;
         this.objectMapper = objectMapper;
         this.sendExecutor = sendExecutor;
         this.eventBusProvider = eventBusProvider;
         this.directEventBus = null;
+        this.replayGuard = replayGuard;
         AppProperties.WebSocket ws = props.websocket();
         this.replayCacheSize = ws.replayCacheSize();
         this.replayPageSize = ws.replayPageSize();
@@ -80,6 +84,7 @@ public class MatchHub {
         this.sendExecutor = sendExecutor;
         this.eventBusProvider = null;
         this.directEventBus = directEventBus;
+        this.replayGuard = null;
         AppProperties.WebSocket ws = props.websocket();
         this.replayCacheSize = ws.replayCacheSize();
         this.replayPageSize = ws.replayPageSize();
@@ -278,29 +283,42 @@ public class MatchHub {
                 return true;
             }
         }
-        // Cache miss: page through DB in bounded keyset chunks so large histories never fill heap.
-        int cursor = Math.max(since, 0);
-        long serverTs = System.currentTimeMillis();
-        int pageSize = Math.max(1, replayPageSize);
-        while (true) {
-            List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
-                    matchId, cursor, PageRequest.of(0, pageSize));
-            if (page.isEmpty()) {
-                return true;
+        // Cache miss: reserve a bounded replay DB permit so cold replays cannot starve other endpoints.
+        boolean acquired = false;
+        if (replayGuard != null) {
+            acquired = replayGuard.tryAcquire("ws-replay:" + matchId);
+            if (!acquired) {
+                throw new IllegalStateException("Replay DB capacity busy; retry shortly");
             }
-            for (Ball row : page) {
-                try {
-                    String json = objectMapper.writeValueAsString(BallDto.from(row, null, serverTs));
-                    if (!client.sendReplayBall(row.getSeq(), json)) {
-                        return false;
+        }
+        try {
+            int cursor = Math.max(since, 0);
+            long serverTs = System.currentTimeMillis();
+            int pageSize = Math.max(1, replayPageSize);
+            while (true) {
+                List<Ball> page = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(
+                        matchId, cursor, PageRequest.of(0, pageSize));
+                if (page.isEmpty()) {
+                    return true;
+                }
+                for (Ball row : page) {
+                    try {
+                        String json = objectMapper.writeValueAsString(BallDto.from(row, null, serverTs));
+                        if (!client.sendReplayBall(row.getSeq(), json)) {
+                            return false;
+                        }
+                    } catch (Exception ex) {
+                        throw new IllegalStateException("Failed to serialize replayed ball seq=" + row.getSeq(), ex);
                     }
-                } catch (Exception ex) {
-                    throw new IllegalStateException("Failed to serialize replayed ball seq=" + row.getSeq(), ex);
+                }
+                cursor = page.get(page.size() - 1).getSeq();
+                if (page.size() < pageSize) {
+                    return true;
                 }
             }
-            cursor = page.get(page.size() - 1).getSeq();
-            if (page.size() < pageSize) {
-                return true;
+        } finally {
+            if (acquired) {
+                replayGuard.release();
             }
         }
     }

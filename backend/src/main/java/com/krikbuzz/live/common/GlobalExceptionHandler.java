@@ -1,14 +1,18 @@
 package com.krikbuzz.live.common;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -68,9 +72,24 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("Forbidden", "FORBIDDEN"));
     }
 
+    @ExceptionHandler({CannotCreateTransactionException.class, CannotGetJdbcConnectionException.class,
+            TransientDataAccessException.class})
+    public ResponseEntity<ErrorResponse> handlePoolPressure(Exception ex, HttpServletRequest request) {
+        log.error("Database pool pressure on {} {}: {}",
+                request != null ? request.getMethod() : "?",
+                request != null ? request.getRequestURI() : "?",
+                ex.getMessage(), ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Retry-After", "1")
+                .body(new ErrorResponse("Service temporarily busy. Please retry.", "SERVICE_BUSY"));
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
-        log.error("Unhandled error", ex);
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+        log.error("Unhandled HTTP 500 on {} {}",
+                request != null ? request.getMethod() : "?",
+                request != null ? request.getRequestURI() : "?",
+                ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ErrorResponse("Internal server error", "INTERNAL_ERROR"));
     }

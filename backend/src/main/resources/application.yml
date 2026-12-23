@@ -40,6 +40,11 @@ app:
     idle-timeout-ms: ${DB_IDLE_TIMEOUT_MS:300000}
     max-lifetime-ms: ${DB_MAX_LIFETIME_MS:1200000}
     leak-detection-threshold-ms: ${DB_LEAK_DETECTION_THRESHOLD_MS:10000}
+    replay-max-concurrency: ${DB_REPLAY_MAX_CONCURRENCY:4}
+    replay-wait-timeout-ms: ${DB_REPLAY_WAIT_TIMEOUT_MS:2000}
+
+  snapshot:
+    refresh-interval-ms: ${SNAPSHOT_REFRESH_INTERVAL_MS:5000}
 
   security:
     jwt-secret: ${JWT_SECRET:}

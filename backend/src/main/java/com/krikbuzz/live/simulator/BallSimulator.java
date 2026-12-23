@@ -56,6 +56,7 @@ public class BallSimulator {
     private final CommentaryService commentaryService;
     private final InningsSummaryService inningsSummaryService;
     private final BallRetentionService ballRetentionService;
+    private final MatchSnapshotStore matchSnapshotStore;
     private final Executor scoringExecutor;
     private final AppProperties props;
 
@@ -73,6 +74,7 @@ public class BallSimulator {
                          CommentaryService commentaryService,
                          InningsSummaryService inningsSummaryService,
                          BallRetentionService ballRetentionService,
+                         MatchSnapshotStore matchSnapshotStore,
                          @Qualifier("scoringExecutor") Executor scoringExecutor,
                          AppProperties props) {
         this.matchRepository = matchRepository;
@@ -84,6 +86,7 @@ public class BallSimulator {
         this.commentaryService = commentaryService;
         this.inningsSummaryService = inningsSummaryService;
         this.ballRetentionService = ballRetentionService;
+        this.matchSnapshotStore = matchSnapshotStore;
         this.scoringExecutor = scoringExecutor;
         this.props = props;
     }
@@ -99,7 +102,7 @@ public class BallSimulator {
                          PredictionService predictionService,
                          AppProperties props) {
         this(matchRepository, ballRepository, scoreboardService, transactionTemplate,
-                matchHub, predictionService, null, null, null, Runnable::run, props);
+                matchHub, predictionService, null, null, null, null, Runnable::run, props);
     }
 
     /**
@@ -142,6 +145,17 @@ public class BallSimulator {
                 // Stamp serverTs at the exact moment we hand the committed ball to broadcast.
                 long serverTs = System.currentTimeMillis();
                 stampedDto = result.dto().withServerTs(serverTs);
+
+                // Update in-memory match snapshot & pre-serialized JSON immediately after commit (no SQL).
+                if (matchSnapshotStore != null && result.matchSnapshot() != null) {
+                    matchSnapshotStore.updateAfterBall(
+                            result.matchSnapshot(),
+                            stampedDto.scoreboard(),
+                            stampedDto.seq(),
+                            result.currentBatters(),
+                            stampedDto.bowler()
+                    );
+                }
 
                 long broadcastStartTs = System.currentTimeMillis();
                 long serverTsToBroadcastMs = Math.max(0L, broadcastStartTs - stampedDto.serverTs());
@@ -327,12 +341,30 @@ public class BallSimulator {
                 newWides,
                 newNoBalls
         );
+        int nonStrikerIdx = Math.min(newWickets + ((ballInOverBefore + 1) % 2), batters.length - 1);
+        List<String> currentBatters = batters[batterIdx].equals(batters[nonStrikerIdx])
+                ? List.of(batter)
+                : List.of(batter, batters[nonStrikerIdx]);
         boolean sixLegalComplete = delivery.legal() && ballInOver == 6;
         boolean inningsEnded = newWickets >= 10 || newLegalBalls >= oversLimit * 6;
-        return new StepResult(BallDto.from(ball, updated, createdTs, createdTs), sixLegalComplete || inningsEnded, inningsEnded, rolledOver);
+        return new StepResult(
+                BallDto.from(ball, updated, createdTs, createdTs),
+                sixLegalComplete || inningsEnded,
+                inningsEnded,
+                rolledOver,
+                match,
+                currentBatters
+        );
     }
 
-    private record StepResult(BallDto dto, boolean overCompleted, boolean inningsEnded, boolean rolledOver) {}
+    private record StepResult(
+            BallDto dto,
+            boolean overCompleted,
+            boolean inningsEnded,
+            boolean rolledOver,
+            Match matchSnapshot,
+            List<String> currentBatters
+    ) {}
 
     private Delivery generateDelivery() {
         int roll = ThreadLocalRandom.current().nextInt(100);

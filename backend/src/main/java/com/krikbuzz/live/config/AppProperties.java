@@ -63,7 +63,9 @@ public record AppProperties(
             long connectionTimeoutMs,
             long idleTimeoutMs,
             long maxLifetimeMs,
-            long leakDetectionThresholdMs
+            long leakDetectionThresholdMs,
+            int replayMaxConcurrency,
+            long replayWaitTimeoutMs
     ) {
         @ConstructorBinding
         public Database {
@@ -74,11 +76,23 @@ public record AppProperties(
             if (idleTimeoutMs <= 0) idleTimeoutMs = 300000L;
             if (maxLifetimeMs <= 0) maxLifetimeMs = 1200000L;
             if (leakDetectionThresholdMs < 0) leakDetectionThresholdMs = 0L;
+            if (replayMaxConcurrency <= 0) replayMaxConcurrency = Math.min(4, Math.max(1, maxPoolSize - 1));
+            if (replayMaxConcurrency >= maxPoolSize) replayMaxConcurrency = Math.max(1, maxPoolSize - 1);
+            if (replayWaitTimeoutMs <= 0) replayWaitTimeoutMs = 2000L;
+        }
+
+        public Database(String url, String username, String password,
+                        int maxPoolSize, int minIdle, long connectionTimeoutMs,
+                        long idleTimeoutMs, long maxLifetimeMs, long leakDetectionThresholdMs) {
+            this(url, username, password, maxPoolSize, minIdle, connectionTimeoutMs,
+                    idleTimeoutMs, maxLifetimeMs, leakDetectionThresholdMs,
+                    Math.min(4, Math.max(1, (maxPoolSize > 0 ? maxPoolSize : 15) - 1)), 2000L);
         }
 
         public Database(String url, String username, String password, int maxPoolSize) {
             this(url, username, password, maxPoolSize, Math.min(5, maxPoolSize),
-                    5000L, 300000L, 1200000L, 10000L);
+                    5000L, 300000L, 1200000L, 10000L,
+                    Math.min(4, Math.max(1, (maxPoolSize > 0 ? maxPoolSize : 15) - 1)), 2000L);
         }
     }
 
