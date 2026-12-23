@@ -3,18 +3,39 @@ package com.krikbuzz.live.ai;
 import java.time.Duration;
 
 /**
- * Provider-agnostic LLM client interface used by Ask, Commentary, Innings Summaries, and Moderation.
- * Backed by Groq by default (app.llm.provider=groq), with Gemini still selectable via app.llm.provider=gemini.
+ * Common abstraction for LLM providers (Groq, Gemini, fallback/task-routing chains).
  */
 public interface LlmClient {
-
     boolean isConfigured();
+
+    default String model() {
+        return "unknown";
+    }
 
     String generateJson(String systemInstruction, String userPrompt, Duration timeout) throws Exception;
 
     String generateText(String systemInstruction, String userPrompt, Duration timeout) throws Exception;
 
-    default String model() {
-        return "unknown";
+    default String generateJsonForTask(LlmBudget.Category task,
+                                       String systemInstruction,
+                                       String userPrompt,
+                                       Duration timeout) throws Exception {
+        return generateJson(systemInstruction, userPrompt, timeout);
+    }
+
+    default String generateTextForTask(LlmBudget.Category task,
+                                       String systemInstruction,
+                                       String userPrompt,
+                                       Duration timeout) throws Exception {
+        return generateText(systemInstruction, userPrompt, timeout);
+    }
+
+    default boolean hasAvailableCandidate(LlmBudget.Category task,
+                                          boolean isFour,
+                                          int commentaryDailyUsed,
+                                          int commentaryDailyMax,
+                                          int summaryDailyUsed,
+                                          int summaryDailyMax) {
+        return isConfigured();
     }
 }

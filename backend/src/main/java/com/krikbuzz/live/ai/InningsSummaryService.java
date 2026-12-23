@@ -258,6 +258,17 @@ public class InningsSummaryService {
                     matchId, gameNumber, innings);
             return Optional.empty();
         }
+        if (llmBudget != null && geminiClient instanceof TaskRoutingLlmClient) {
+            LlmBudget.DailyCounts counts = llmBudget.dailyCounts();
+            if (!geminiClient.hasAvailableCandidate(
+                    LlmBudget.Category.SUMMARY, false,
+                    counts.commentary(), llmBudget.commentaryDailyMax(),
+                    counts.summary(), llmBudget.summaryDailyMax())) {
+                log.info("innings_summary path=template_budget match={} game={} innings={}",
+                        matchId, gameNumber, innings);
+                return Optional.empty();
+            }
+        }
         if (!tryAcquireSummaryBudget()) {
             log.warn("LLM budget reached during innings summary; using template");
             return Optional.empty();
@@ -265,7 +276,9 @@ public class InningsSummaryService {
         try {
             String factsJson = objectMapper.writeValueAsString(facts);
             String prompt = "Innings facts JSON:\n" + factsJson;
-            String raw = geminiClient.generateJson(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
+            String raw = geminiClient instanceof TaskRoutingLlmClient
+                    ? geminiClient.generateJsonForTask(LlmBudget.Category.SUMMARY, SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT)
+                    : geminiClient.generateJson(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
             JsonNode root = objectMapper.readTree(raw);
             JsonNode arr = root.path("highlights");
             if (!arr.isArray() || arr.size() != HIGHLIGHT_COUNT) {

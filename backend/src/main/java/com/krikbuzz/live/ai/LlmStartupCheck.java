@@ -79,7 +79,11 @@ public class LlmStartupCheck implements ApplicationRunner {
     }
 
     void runSelfCheck() {
-        if (llmClient instanceof FallbackLlmClient fallback) {
+        if (llmClient instanceof TaskRoutingLlmClient routing) {
+            for (TaskRoutingLlmClient.NamedProvider p : routing.uniqueProviders()) {
+                checkOne(p.name(), p.client());
+            }
+        } else if (llmClient instanceof FallbackLlmClient fallback) {
             List<FallbackLlmClient.NamedProvider> chain = fallback.providers();
             for (FallbackLlmClient.NamedProvider p : chain) {
                 checkOne(p.name(), p.client());

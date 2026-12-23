@@ -203,6 +203,7 @@ public class CommentaryService {
             boolean inCooldown = nowMs < cooldownUntilMs.get();
             boolean hasListeners = matchHub.connectedCount(matchId) > 0;
             boolean highImpact = isHighImpact(ball);
+            boolean isFour = !ball.wicket() && ball.runsBatter() == 4;
             if (ageMs > maxAgeMs) {
                 staleDroppedCount.incrementAndGet();
                 line = renderTemplate(ball);
@@ -224,6 +225,10 @@ public class CommentaryService {
                 line = renderTemplate(ball);
                 templateCount.incrementAndGet();
                 path = "template";
+            } else if (!hasDailyQuotaAvailable(isFour)) {
+                line = renderTemplate(ball);
+                templateCount.incrementAndGet();
+                path = "template_budget";
             } else if (!tryAcquireBudget()) {
                 line = renderTemplate(ball);
                 templateCount.incrementAndGet();
@@ -260,9 +265,22 @@ public class CommentaryService {
 
     boolean isHighImpact(BallDto ball) {
         if (ball.wicket()) return true;
-        if (ball.runsBatter() == 4 || ball.runsBatter() == 6) return true;
-        if ("NO_BALL".equals(ball.extraType())) return true;
-        return ball.legal() && ball.ballInOver() == 6;
+        return ball.runsBatter() == 4 || ball.runsBatter() == 6;
+    }
+
+    private boolean hasDailyQuotaAvailable(boolean isFour) {
+        if (llmBudget == null || !(geminiClient instanceof TaskRoutingLlmClient)) {
+            return true;
+        }
+        LlmBudget.DailyCounts counts = llmBudget.dailyCounts();
+        return geminiClient.hasAvailableCandidate(
+                LlmBudget.Category.COMMENTARY,
+                isFour,
+                counts.commentary(),
+                llmBudget.commentaryDailyMax(),
+                counts.summary(),
+                llmBudget.summaryDailyMax()
+        );
     }
 
     private boolean tryAcquireBudget() {
@@ -334,7 +352,9 @@ public class CommentaryService {
 
             String ballJson = objectMapper.writeValueAsString(data);
             String prompt = "Ball data and score snapshot:\n" + ballJson;
-            String raw = geminiClient.generateText(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
+            String raw = geminiClient instanceof TaskRoutingLlmClient
+                    ? geminiClient.generateTextForTask(LlmBudget.Category.COMMENTARY, SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT)
+                    : geminiClient.generateText(SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
             if (raw == null || raw.isBlank()) {
                 log.warn("Commentary rejected: empty Gemini output for seq={}", ball.seq());
                 return Optional.empty();
@@ -365,7 +385,8 @@ public class CommentaryService {
             return Optional.of(cleaned);
         } catch (Exception ex) {
             String msg = ex.getMessage() == null ? "" : ex.getMessage();
-            if (msg.contains("HTTP 429") || msg.contains("rate_limit")) {
+            if (!(geminiClient instanceof TaskRoutingLlmClient)
+                    && (ex instanceof LlmRateLimitException || msg.contains("HTTP 429") || msg.contains("rate_limit"))) {
                 long until = clockMs.getAsLong() + RATE_LIMIT_COOLDOWN_MS;
                 cooldownUntilMs.set(until);
                 log.warn("LLM HTTP 429 during commentary for seq={}; pausing AI commentary for {}s ({})",

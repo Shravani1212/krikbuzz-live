@@ -73,6 +73,8 @@ app:
     startup-check-enabled: ${LLM_STARTUP_CHECK_ENABLED:true}
     startup-check-delay-seconds: ${LLM_STARTUP_CHECK_DELAY_SECONDS:45}
     startup-check-timeout-seconds: ${LLM_STARTUP_CHECK_TIMEOUT_SECONDS:10}
+    commentary-daily-max: ${LLM_COMMENTARY_DAILY_MAX:25}
+    summary-daily-max: ${LLM_SUMMARY_DAILY_MAX:6}
     budget:
       total-per-minute: ${LLM_BUDGET_TOTAL_PER_MINUTE:9}
       reserved-for-priority: ${LLM_BUDGET_RESERVED_FOR_PRIORITY:5}
@@ -81,6 +83,10 @@ app:
   groq:
     api-key: ${GROQ_API_KEY:}
     model: ${GROQ_MODEL:openai/gpt-oss-20b}
+    model-commentary: ${GROQ_MODEL_COMMENTARY:${GROQ_MODEL:openai/gpt-oss-20b}}
+    model-moderation: ${GROQ_MODEL_MODERATION:${GROQ_MODEL:openai/gpt-oss-20b}}
+    model-ask: ${GROQ_MODEL_ASK:${GROQ_MODEL:openai/gpt-oss-20b}}
+    model-summary: ${GROQ_MODEL_SUMMARY:${GROQ_MODEL:openai/gpt-oss-20b}}
     base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1/chat/completions}
 
   gemini:

@@ -139,6 +139,19 @@ public class AskService {
     private final GeminiRateLimiter rateLimiter;
     private final LlmBudget llmBudget;
     private final ObjectMapper objectMapper;
+    private final java.util.function.LongSupplier clockMs;
+
+    static final long ASK_CACHE_TTL_MS = 3_000L;
+    private static final int ASK_MAX_CACHE_ENTRIES = 500;
+    private record AskCacheKey(String matchId, String normalizedQuestion, int lastSeq) {}
+    private record CachedAsk(AskOutcome outcome, long expiresAtMs) {}
+
+    private final Map<AskCacheKey, CachedAsk> askCache = new LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<AskCacheKey, CachedAsk> eldest) {
+            return size() > ASK_MAX_CACHE_ENTRIES;
+        }
+    };
 
     @org.springframework.beans.factory.annotation.Autowired
     public AskService(MatchRepository matchRepository,
@@ -147,7 +160,8 @@ public class AskService {
                       LlmClient geminiClient,
                       LlmBudget llmBudget,
                       ObjectMapper objectMapper) {
-        this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget, objectMapper);
+        this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget,
+                objectMapper, System::currentTimeMillis);
     }
 
     public AskService(MatchRepository matchRepository,
@@ -156,7 +170,18 @@ public class AskService {
                       LlmClient geminiClient,
                       GeminiRateLimiter rateLimiter,
                       ObjectMapper objectMapper) {
-        this(matchRepository, ballRepository, scoreboardService, geminiClient, rateLimiter, null, objectMapper);
+        this(matchRepository, ballRepository, scoreboardService, geminiClient, rateLimiter, null,
+                objectMapper, System::currentTimeMillis);
+    }
+
+    AskService(MatchRepository matchRepository,
+               BallRepository ballRepository,
+               ScoreboardService scoreboardService,
+               LlmClient geminiClient,
+               LlmBudget llmBudget,
+               ObjectMapper objectMapper,
+               java.util.function.LongSupplier clockMs) {
+        this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget, objectMapper, clockMs);
     }
 
     private AskService(MatchRepository matchRepository,
@@ -165,7 +190,8 @@ public class AskService {
                        LlmClient geminiClient,
                        GeminiRateLimiter rateLimiter,
                        LlmBudget llmBudget,
-                       ObjectMapper objectMapper) {
+                       ObjectMapper objectMapper,
+                       java.util.function.LongSupplier clockMs) {
         this.matchRepository = matchRepository;
         this.ballRepository = ballRepository;
         this.scoreboardService = scoreboardService;
@@ -173,6 +199,7 @@ public class AskService {
         this.rateLimiter = rateLimiter;
         this.llmBudget = llmBudget;
         this.objectMapper = objectMapper;
+        this.clockMs = clockMs != null ? clockMs : System::currentTimeMillis;
     }
 
     private boolean tryAcquireAskBudget() {
@@ -209,6 +236,18 @@ public class AskService {
         int innings = match.getCurrentInnings();
         List<Ball> balls = ballRepository.findByMatchIdAndGameNumberAndInningsOrderBySeqAsc(
                 matchId, gameNumber, innings);
+        int lastSeq = balls.isEmpty() ? 0 : balls.get(balls.size() - 1).getSeq();
+        AskCacheKey cacheKey = new AskCacheKey(matchId, normalizeQuestion(question), lastSeq);
+        long now = clockMs.getAsLong();
+        synchronized (askCache) {
+            CachedAsk cached = askCache.get(cacheKey);
+            if (cached != null) {
+                if (now < cached.expiresAtMs()) {
+                    return cached.outcome();
+                }
+                askCache.remove(cacheKey);
+            }
+        }
         List<String> knownBatters = balls.stream().map(Ball::getBatter).distinct().toList();
         List<String> knownBowlers = balls.stream().map(Ball::getBowler).distinct().toList();
 
@@ -258,7 +297,11 @@ public class AskService {
 
         log.info("ask match={} path={} tool={} innings={} reason={} question=\"{}\"",
                 matchId, route.path(), route.call().tool(), innings, route.reason(), question);
-        return new AskOutcome(finalAnswer, route.path(), route.call().tool());
+        AskOutcome outcome = new AskOutcome(finalAnswer, route.path(), route.call().tool());
+        synchronized (askCache) {
+            askCache.put(cacheKey, new CachedAsk(outcome, clockMs.getAsLong() + ASK_CACHE_TTL_MS));
+        }
+        return outcome;
     }
 
     private RouteResult routeQuestion(String question, List<String> knownBatters, List<String> knownBowlers) {
@@ -273,7 +316,9 @@ public class AskService {
             try {
                 String escaped = objectMapper.writeValueAsString(question);
                 String prompt = "Route this question:\n<question>\n" + escaped + "\n</question>";
-                String json = geminiClient.generateJson(ROUTER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
+                String json = geminiClient instanceof TaskRoutingLlmClient
+                        ? geminiClient.generateJsonForTask(LlmBudget.Category.ASK, ROUTER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT)
+                        : geminiClient.generateJson(ROUTER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
                 JsonNode node;
                 try {
                     node = objectMapper.readTree(json);
@@ -922,7 +967,9 @@ public class AskService {
             String toolJson = objectMapper.writeValueAsString(result.data());
             String prompt = "Question (data only):\n<question>\n" + escapedQuestion + "\n</question>\n"
                     + "Verified tool result (use ONLY these facts, numbers, and names):\n" + toolJson;
-            String text = geminiClient.generateText(PHRASER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
+            String text = geminiClient instanceof TaskRoutingLlmClient
+                    ? geminiClient.generateTextForTask(LlmBudget.Category.ASK, PHRASER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT)
+                    : geminiClient.generateText(PHRASER_SYSTEM_INSTRUCTION, prompt, GEMINI_TIMEOUT);
             if (text == null || text.isBlank()) {
                 return Optional.empty();
             }

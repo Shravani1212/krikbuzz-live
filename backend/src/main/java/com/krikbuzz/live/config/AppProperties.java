@@ -228,6 +228,8 @@ public record AppProperties(
             boolean startupCheckEnabled,
             int startupCheckDelaySeconds,
             int startupCheckTimeoutSeconds,
+            int commentaryDailyMax,
+            int summaryDailyMax,
             LlmBudgetConfig budget
     ) {
         @ConstructorBinding
@@ -235,15 +237,23 @@ public record AppProperties(
             if (provider == null || provider.isBlank()) provider = "groq";
             if (startupCheckDelaySeconds < 0) startupCheckDelaySeconds = 45;
             if (startupCheckTimeoutSeconds <= 0) startupCheckTimeoutSeconds = 10;
+            if (commentaryDailyMax < 0) commentaryDailyMax = 25;
+            if (summaryDailyMax < 0) summaryDailyMax = 6;
             if (budget == null) budget = new LlmBudgetConfig(9, 5, 4);
         }
 
+        public Llm(String provider, boolean fallbackEnabled, boolean startupCheckEnabled,
+                   int startupCheckDelaySeconds, int startupCheckTimeoutSeconds, LlmBudgetConfig budget) {
+            this(provider, fallbackEnabled, startupCheckEnabled, startupCheckDelaySeconds,
+                    startupCheckTimeoutSeconds, 25, 6, budget);
+        }
+
         public Llm(String provider, boolean fallbackEnabled) {
-            this(provider, fallbackEnabled, true, 45, 10, new LlmBudgetConfig(9, 5, 4));
+            this(provider, fallbackEnabled, true, 45, 10, 25, 6, new LlmBudgetConfig(9, 5, 4));
         }
 
         public Llm(String provider) {
-            this(provider, true, true, 45, 10, new LlmBudgetConfig(9, 5, 4));
+            this(provider, true, true, 45, 10, 25, 6, new LlmBudgetConfig(9, 5, 4));
         }
     }
 
@@ -263,12 +273,24 @@ public record AppProperties(
     public record Groq(
             String apiKey,
             String model,
-            String baseUrl
+            String baseUrl,
+            String modelCommentary,
+            String modelModeration,
+            String modelAsk,
+            String modelSummary
     ) {
         @ConstructorBinding
         public Groq {
             if (model == null || model.isBlank()) model = "openai/gpt-oss-20b";
             if (baseUrl == null || baseUrl.isBlank()) baseUrl = "https://api.groq.com/openai/v1/chat/completions";
+            if (modelCommentary == null || modelCommentary.isBlank()) modelCommentary = model;
+            if (modelModeration == null || modelModeration.isBlank()) modelModeration = model;
+            if (modelAsk == null || modelAsk.isBlank()) modelAsk = model;
+            if (modelSummary == null || modelSummary.isBlank()) modelSummary = model;
+        }
+
+        public Groq(String apiKey, String model, String baseUrl) {
+            this(apiKey, model, baseUrl, model, model, model, model);
         }
     }
 }

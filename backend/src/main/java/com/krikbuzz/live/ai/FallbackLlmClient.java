@@ -126,16 +126,27 @@ public class FallbackLlmClient implements LlmClient {
     }
 
     private void applyCooldown(ProviderSlot slot, Throwable ex) {
-        String msg = ex.getMessage() == null ? "" : ex.getMessage();
+        long now = clockMs.getAsLong();
         String model = slot.client.model();
+        if (ex instanceof LlmRateLimitException rle) {
+            slot.cooldownUntilMs.set(now + rle.cooldownMs());
+            log.warn("LLM provider '{}' model={} hit {} limit; cooling down until {} ({})",
+                    slot.name, model, rle.limitType(), java.time.Instant.ofEpochMilli(now + rle.cooldownMs()), rle.getMessage());
+            return;
+        }
+        String msg = ex.getMessage() == null ? "" : ex.getMessage();
         if (isHardClientError(msg)) {
-            slot.cooldownUntilMs.set(clockMs.getAsLong() + hardErrorCooldownMs);
+            slot.cooldownUntilMs.set(now + hardErrorCooldownMs);
             log.warn("LLM provider '{}' model={} hit auth/not-found error; skipping for {}m ({})",
                     slot.name, model, hardErrorCooldownMs / 60_000L, msg);
         } else if (isRateLimitedOrTimeout(ex, msg)) {
-            slot.cooldownUntilMs.set(clockMs.getAsLong() + rateLimitCooldownMs);
-            log.warn("LLM provider '{}' model={} hit rate limit/timeout; cooling down for {}s ({})",
-                    slot.name, model, rateLimitCooldownMs / 1000L, msg);
+            String limitType = RateLimitParser.parseLimitType(msg);
+            long cooldownMs = "RPD".equals(limitType) || msg.toLowerCase(Locale.ROOT).contains("try again in")
+                    ? RateLimitParser.computeCooldownMs(msg, limitType, 0L)
+                    : rateLimitCooldownMs;
+            slot.cooldownUntilMs.set(now + cooldownMs);
+            log.warn("LLM provider '{}' model={} hit {} limit/timeout; cooling down until {} ({})",
+                    slot.name, model, limitType, java.time.Instant.ofEpochMilli(now + cooldownMs), msg);
         } else {
             log.warn("LLM provider '{}' model={} failed ({}); trying fallback", slot.name, model, msg);
         }

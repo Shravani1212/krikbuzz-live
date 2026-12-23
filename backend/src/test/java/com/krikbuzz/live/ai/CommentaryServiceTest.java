@@ -41,13 +41,13 @@ class CommentaryServiceTest {
                 new GeminiRateLimiter(10, 2, System::currentTimeMillis), objectMapper,
                 Runnable::run, 4, 10_000L, System::currentTimeMillis);
 
-        assertTrue(svc.isHighImpact(ball(1, 0, ExtraType.NONE, true, 1, true)));     // wicket
-        assertTrue(svc.isHighImpact(ball(1, 4, ExtraType.NONE, true, 1, false)));    // four
-        assertTrue(svc.isHighImpact(ball(1, 6, ExtraType.NONE, true, 1, false)));    // six
-        assertTrue(svc.isHighImpact(ball(1, 0, ExtraType.NO_BALL, false, 1, false))); // no-ball
-        assertTrue(svc.isHighImpact(ball(1, 0, ExtraType.NONE, true, 6, false)));    // last ball of over
-        assertFalse(svc.isHighImpact(ball(4, 1, ExtraType.NONE, true, 2, false)));   // routine 4th ball -> template_budget
-        assertFalse(svc.isHighImpact(ball(3, 1, ExtraType.NONE, true, 2, false)));   // routine single
+        assertTrue(svc.isHighImpact(ball(1, 0, ExtraType.NONE, true, 1, true)));      // wicket
+        assertTrue(svc.isHighImpact(ball(1, 4, ExtraType.NONE, true, 1, false)));     // four
+        assertTrue(svc.isHighImpact(ball(1, 6, ExtraType.NONE, true, 1, false)));     // six
+        assertFalse(svc.isHighImpact(ball(1, 0, ExtraType.NO_BALL, false, 1, false))); // no-ball -> template_budget
+        assertFalse(svc.isHighImpact(ball(1, 0, ExtraType.NONE, true, 6, false)));    // last ball of over -> template_budget
+        assertFalse(svc.isHighImpact(ball(4, 1, ExtraType.NONE, true, 2, false)));    // routine 4th ball -> template_budget
+        assertFalse(svc.isHighImpact(ball(3, 1, ExtraType.NONE, true, 2, false)));    // routine single
     }
 
     @Test

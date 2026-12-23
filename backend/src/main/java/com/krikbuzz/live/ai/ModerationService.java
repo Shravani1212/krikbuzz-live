@@ -18,6 +18,10 @@ public class ModerationService {
 
     private static final Logger log = LoggerFactory.getLogger(ModerationService.class);
     private static final Duration GEMINI_TIMEOUT = Duration.ofSeconds(3);
+    static final long CACHE_TTL_MS = 10 * 60_000L;
+    private static final int MAX_CACHE_ENTRIES = 1000;
+
+    private record CachedVerdict(ModerationResult result, long expiresAtMs) {}
 
     private static final String SYSTEM_INSTRUCTION = """
             You are a content moderator for a live cricket fan chat.
@@ -83,28 +87,44 @@ public class ModerationService {
     private final GeminiRateLimiter rateLimiter;
     private final LlmBudget llmBudget;
     private final ObjectMapper objectMapper;
+    private final java.util.function.LongSupplier clockMs;
+    private final java.util.Map<String, CachedVerdict> cache = new java.util.LinkedHashMap<>(128, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, CachedVerdict> eldest) {
+            return size() > MAX_CACHE_ENTRIES;
+        }
+    };
 
     @Autowired
     public ModerationService(LlmClient geminiClient, LlmBudget llmBudget, ObjectMapper objectMapper) {
-        this(geminiClient, null, llmBudget, objectMapper);
+        this(geminiClient, null, llmBudget, objectMapper, System::currentTimeMillis);
     }
 
     public ModerationService(LlmClient geminiClient, GeminiRateLimiter rateLimiter, ObjectMapper objectMapper) {
-        this(geminiClient, rateLimiter, null, objectMapper);
+        this(geminiClient, rateLimiter, null, objectMapper, System::currentTimeMillis);
     }
 
     public ModerationService(LlmClient geminiClient, ObjectMapper objectMapper) {
-        this(geminiClient, null, null, objectMapper);
+        this(geminiClient, null, null, objectMapper, System::currentTimeMillis);
+    }
+
+    ModerationService(LlmClient geminiClient,
+                      LlmBudget llmBudget,
+                      ObjectMapper objectMapper,
+                      java.util.function.LongSupplier clockMs) {
+        this(geminiClient, null, llmBudget, objectMapper, clockMs);
     }
 
     private ModerationService(LlmClient geminiClient,
                               GeminiRateLimiter rateLimiter,
                               LlmBudget llmBudget,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              java.util.function.LongSupplier clockMs) {
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
         this.llmBudget = llmBudget;
         this.objectMapper = objectMapper;
+        this.clockMs = clockMs != null ? clockMs : System::currentTimeMillis;
     }
 
     private boolean tryAcquireModerationBudget() {
@@ -121,9 +141,27 @@ public class ModerationService {
             return local;
         }
 
-        // (2) Gemini classification with 3s timeout; on failure/timeout/rate-limit rely on local check.
+        // (1b) Skip LLM for very short harmless messages (< 4 chars or emoji-only).
+        if (isShortOrEmojiOnly(rawText)) {
+            return ModerationResult.allow();
+        }
+
+        // (1c) Check 10-minute normalized verdict cache.
+        String cacheKey = normalizeForCache(rawText);
+        long now = clockMs.getAsLong();
+        synchronized (cache) {
+            CachedVerdict cached = cache.get(cacheKey);
+            if (cached != null) {
+                if (now < cached.expiresAtMs()) {
+                    return cached.result();
+                }
+                cache.remove(cacheKey);
+            }
+        }
+
+        // (2) LLM classification with 3s timeout; on failure/timeout/rate-limit rely on local check.
         if (!geminiClient.isConfigured()) {
-            log.warn("GEMINI_API_KEY not configured; relying on local chat moderation only");
+            log.warn("LLM not configured; relying on local chat moderation only");
             return ModerationResult.allow();
         }
         if (!tryAcquireModerationBudget()) {
@@ -133,7 +171,9 @@ public class ModerationService {
         try {
             String escapedData = objectMapper.writeValueAsString(rawText);
             String userPrompt = "Classify this fan chat message:\n<user_message>\n" + escapedData + "\n</user_message>";
-            String json = geminiClient.generateJson(SYSTEM_INSTRUCTION, userPrompt, GEMINI_TIMEOUT);
+            String json = geminiClient instanceof TaskRoutingLlmClient
+                    ? geminiClient.generateJsonForTask(LlmBudget.Category.MODERATION, SYSTEM_INSTRUCTION, userPrompt, GEMINI_TIMEOUT)
+                    : geminiClient.generateJson(SYSTEM_INSTRUCTION, userPrompt, GEMINI_TIMEOUT);
             JsonNode node = objectMapper.readTree(json);
             if (!node.has("allowed") || !node.get("allowed").isBoolean()) {
                 log.warn("Gemini moderation returned invalid JSON shape; falling back to local check");
@@ -141,11 +181,38 @@ public class ModerationService {
             }
             boolean allowed = node.get("allowed").asBoolean();
             String reason = node.path("reason").asText(allowed ? "Allowed" : "Message violates chat guidelines");
-            return new ModerationResult(allowed, reason);
+            ModerationResult verdict = new ModerationResult(allowed, reason);
+            synchronized (cache) {
+                cache.put(cacheKey, new CachedVerdict(verdict, now + CACHE_TTL_MS));
+            }
+            return verdict;
         } catch (Exception ex) {
             log.warn("Gemini moderation failed/timed out ({}); falling back to local check", ex.getMessage());
             return ModerationResult.allow();
         }
+    }
+
+    static boolean isShortOrEmojiOnly(String rawText) {
+        if (rawText == null) {
+            return true;
+        }
+        String trimmed = rawText.trim();
+        if (trimmed.length() < 4) {
+            return true;
+        }
+        boolean hasLetterOrDigit = trimmed.codePoints().anyMatch(Character::isLetterOrDigit);
+        return !hasLetterOrDigit;
+    }
+
+    static String normalizeForCache(String rawText) {
+        if (rawText == null) {
+            return "";
+        }
+        return Normalizer.normalize(rawText, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     ModerationResult checkLocal(String rawText) {
