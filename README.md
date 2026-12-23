@@ -2,6 +2,35 @@
 
 A real-time cricket match centre built for mobile and desktop fans: ball-by-ball live scores over WebSocket with gap-free reconnect replay, next-over predictions with a live leaderboard, rate-limited & AI-moderated fan chat, async AI commentary, grounded AI innings summaries, and a grounded **Ask the Match** Q&A chatbot — installable as an offline-capable PWA.
 
+See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the system diagram, data model, grounding/quota design, and key trade-offs. Environment variable templates live in **[.env.example](.env.example)**, **[backend/.env.example](backend/.env.example)**, and **[frontend/.env.example](frontend/.env.example)**.
+
+---
+
+## Feature Status
+
+| Requirement | Status | Live Verification |
+|---|---|---|
+| **M1** Auth & roles (`fan` / `admin`) | Done | Signup ignores `role`; BCrypt + JWT; `POST /simulate` returns `401` / `403` / `200` on Render |
+| **M2** Live feed & derived scoreboard | Done | Strict `seq` (`UNIQUE(match_id, seq)`); legal-balls-only overs; gzip keyset-paged `/balls` (`34,145+` balls live) |
+| **M3** Realtime WebSocket + replay | Done | Live 50-client Render test: **`p50=160.5 ms`**, **`p95=421.5 ms`**, fan-out **`p50=30 ms / p95=775 ms`**, `0` gaps/dupes/errors; `10/10` reconnects contiguous |
+| **M4** Predictions & leaderboard | Done | Transactional lock (wide counts as started); DB unique constraint (`409`); 10/3/0 scoring; live WS leaderboard |
+| **M5** Fan chat | Done | Realtime WS chat; 5 msgs / 10 s (`429` + `Retry-After`); local + AI moderation (`422`); short/emoji skip + 10-min cache |
+| **M6** AI commentary & Ask the Match | Done | Async commentary (never blocks feed); 18 whitelisted SQL tools + grounding validator + keyword fallback + refusal + 3 s cache; RPD/RPM daily reserve (`25/25` commentary, `6/6` summary proven live) |
+| **M7** Product quality & accessibility | Done | Mobile-first UI, light/dark glassmorphism, cold-start waking-up banner (`> 3 s`), latest-50 fetch, ARIA tabs, 5 s throttled `aria-live`, **Lighthouse Accessibility `100/100`**, `0` overflow at `375 / 768 / 1440 px` |
+| **G1** Multi-instance WS (Redis Pub/Sub) | Done | Opt-in via `REDIS_ENABLED=true` (`RedisMatchEventBus` + `docker-compose.yml` 2-node demo) |
+| **G2** AI innings summary (3 highlights) | Done | Async, SQL-grounded, unique per `(match, game, innings)`, live `innings_summary` WS event |
+| **Bonus** PWA offline scorecard | Done | `vite-plugin-pwa` service worker + offline snapshot banner (never caches auth tokens/writes) |
+| **Bonus** Wicket push alerts | Done | Opt-in browser/SW notifications (`useWicketAlerts`) |
+| **Bonus** Voice Ask | Done | Web Speech API voice input + answer read-aloud (`AskChatbotWidget`) |
+
+---
+
+## Test Logins
+
+- **Fan account:** Use **Sign up** in the live UI with any email and password (`>= 6` chars) — new accounts always receive role `fan` (any `role` field in the request body is ignored).
+- **Admin account:** Provisioned authoritatively on startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (`AdminSeeder`). No real admin credentials are committed in this repo — supply them via Render environment variables or the gitignored `application-local.yml`.
+- **Anonymous viewing:** Live scoreboard, ball feed, leaderboard, chat history, innings summaries, and Ask work without signing in.
+
 ---
 
 ## Architecture
@@ -72,7 +101,7 @@ A real-time cricket match centre built for mobile and desktop fans: ball-by-ball
 - **Frontend:** React `18.3.1`, Vite `5.4.11`, TypeScript `5.6.3`, Tailwind CSS `3.4.15`, `vite-plugin-pwa` `0.21.2` (Workbox service worker), native WebSocket (`useMatchSocket`), Barlow Condensed & Barlow typography, inline SVG assets (`PlayerAvatar`, `TeamCrest`, `PitchGraphic`), synthesized Web Audio API sound effects.
 - **AI:** Groq OpenAI-compatible API (`llama-3.1-8b-instant` default via `LLM_PROVIDER=groq`; optional Gemini fallback via `LLM_PROVIDER=gemini`) with a shared priority token bucket (`GeminiRateLimiter`), idle-skip when no WS fans are connected, a 60s `429` cooldown on commentary, and deterministic local fallbacks for commentary, innings summaries, moderation, and Ask routing.
 - **PWA, Wicket Alerts & Voice Ask:** `vite-plugin-pwa` offline scorecard, opt-in browser/SW wicket notifications (`useWicketAlerts`), and Web Speech API voice input + answer read-aloud inside `AskChatbotWidget`.
-- **Testing & Tooling:** JUnit 5 / Mockito / Spring MockMvc (**84** backend tests across 20 test classes), `esbuild` + Node unit tests for frontend stats, `scripts/loadtest.js` (50-client WS load test), `scripts/contract-tests/run.js` (live contract suite), Docker (`backend/Dockerfile`).
+- **Testing & Tooling:** JUnit 5 / Mockito / Spring MockMvc (**114** backend tests across 26 test classes), `esbuild` + Node unit tests for frontend stats, `scripts/loadtest.js` (50-client WS load test), `scripts/contract-tests/run.js` (29 live contract checks), Docker (`backend/Dockerfile`).
 
 ---
 
@@ -388,7 +417,7 @@ A **single WebSocket server instance** breaks first:
 
 ## Testing
 
-### Backend Unit & Integration Tests (**87** tests across 21 classes)
+### Backend Unit & Integration Tests (**114** tests across 26 classes)
 ```powershell
 cd backend
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.12"
@@ -459,6 +488,19 @@ Built with `vite-plugin-pwa` (Workbox service worker, `registerType: 'autoUpdate
 - **Runtime caching (strictly public GETs):** `NetworkFirst` (4s timeout) for `/api/matches` and `/api/matches/:id/balls` only when no `Authorization` header is present. **Never** caches auth tokens, `/api/auth/**`, or any API write (`POST`/`PUT`/`PATCH`/`DELETE`).
 - **Offline fallback:** Displays the last cached match metadata and latest 50 balls with the banner **`Offline, showing last update at HH:mm`** and a `Retry` button.
 - **Test offline in Chrome DevTools:** Run `cd frontend; npm run build; npm run preview`, load once while online so the service worker activates, then open DevTools → **Application → Service Workers** (check **Offline**) or **Network → Offline** and reload to confirm the cached scorecard renders with the offline timestamp banner.
+
+---
+
+## AI Usage Log
+
+Built solo for Round 2 using AI coding assistants (Antigravity / Gemini) as a pair-programming tool. I directed the architecture, reviewed diffs, fixed bugs, rotated/removed secrets, verified live deployments, and ran the test suites.
+
+| Area | How AI Helped | Human Review & Verification |
+|---|---|---|
+| **Architecture & backend scaffolding** | Drafted Spring Boot controllers, Flyway schema (`V1__init.sql`), `MatchHub` replay-then-live lock, `BallSimulator`, and Docker JVM tuning | Reviewed all non-negotiable invariants (`seq` uniqueness, legal-ball overs, commit-before-broadcast ordering), tested locally & on Render |
+| **AI guardrails & quota management** | Implemented `AskService` 18-tool whitelist, `GroundingValidator`, `ModerationService`, `LlmBudget`, `ModelQuotaRegistry`, `RateLimitParser`, and `TaskRoutingLlmClient` | Caught and fixed Mockito default-method dispatch, duplicate lines after IDE reformat, reasoning-model empty content, and RPD/RPM header tracking; verified live at `/api/health/ai` |
+| **Frontend UI & M7 accessibility** | Built React/Tailwind match centre, glassmorphism light/dark themes, SVG assets, animations, cold-start waking-up banner, latest-50 fetch, and PWA config | Tested at `375 / 768 / 1440 px` in both themes, fixed contrast issues, ran Lighthouse Mobile (**Accessibility `100/100`**) |
+| **Security & testing** | Generated unit/integration/contract/load test harnesses, secret-scan script, and `.env.example` / `ARCHITECTURE.md` docs | Scanned tree + git history, removed defaults from `application.yml`, untracked `*.tsbuildinfo`, ran **114/114** unit tests, **29/29** live contract tests, and live **50-client** load test (`RESULT: PASS`) |
 - **Wicket Alerts (`useWicketAlerts`):** Opt-in bell toggle in the header requests Notification permission and triggers a service-worker notification (`registration.showNotification` with `Notification` fallback) strictly for **new live wickets** (never replayed history), deduped by `wicket-<matchId>-<seq>`. *(Client-side while the app/PWA tab is open; no VAPID background push server is required.)*
 - **Voice "Ask the Match" (`AskChatbotWidget`):** Microphone button powered by the browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) transcribes speech, auto-submits into the existing grounded `/ask` pipeline (same SQL validation and refusals), and includes a **Listen** button (`speechSynthesis`) on answers. Hidden automatically on unsupported browsers.
 
