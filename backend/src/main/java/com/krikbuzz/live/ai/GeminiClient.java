@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-public class GeminiClient {
+public class GeminiClient implements LlmClient {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";

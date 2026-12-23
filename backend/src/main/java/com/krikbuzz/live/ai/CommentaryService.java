@@ -25,6 +25,7 @@ public class CommentaryService {
     private static final Logger log = LoggerFactory.getLogger(CommentaryService.class);
     private static final Duration GEMINI_TIMEOUT = Duration.ofSeconds(3);
     private static final int MAX_WORDS = 25;
+    static final long RATE_LIMIT_COOLDOWN_MS = 60_000L;
 
     private static final String SYSTEM_INSTRUCTION = """
             You are a live cricket ball-by-ball commentator.
@@ -85,7 +86,7 @@ public class CommentaryService {
 
     private final BallRepository ballRepository;
     private final MatchHub matchHub;
-    private final GeminiClient geminiClient;
+    private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
     private final Executor commentaryExecutor;
@@ -97,11 +98,12 @@ public class CommentaryService {
     private final AtomicLong templateCount = new AtomicLong();
     private final AtomicLong rejectedCount = new AtomicLong();
     private final AtomicLong staleDroppedCount = new AtomicLong();
+    private final AtomicLong cooldownUntilMs = new AtomicLong();
 
     @Autowired
     public CommentaryService(BallRepository ballRepository,
                              MatchHub matchHub,
-                             GeminiClient geminiClient,
+                             LlmClient geminiClient,
                              GeminiRateLimiter rateLimiter,
                              ObjectMapper objectMapper,
                              @Qualifier("commentaryExecutor") Executor commentaryExecutor,
@@ -121,7 +123,7 @@ public class CommentaryService {
 
     CommentaryService(BallRepository ballRepository,
                       MatchHub matchHub,
-                      GeminiClient geminiClient,
+                      LlmClient geminiClient,
                       GeminiRateLimiter rateLimiter,
                       ObjectMapper objectMapper,
                       Executor commentaryExecutor,
@@ -165,12 +167,15 @@ public class CommentaryService {
             String line;
             String path;
 
+            long nowMs = clockMs.getAsLong();
+            boolean inCooldown = nowMs < cooldownUntilMs.get();
+            boolean hasListeners = matchHub.connectedCount(matchId) > 0;
             if (ageMs > maxAgeMs) {
                 staleDroppedCount.incrementAndGet();
                 line = renderTemplate(ball);
                 templateCount.incrementAndGet();
                 path = "template_stale";
-            } else if (isHighImpact(ball) && geminiClient.isConfigured()
+            } else if (!inCooldown && hasListeners && isHighImpact(ball) && geminiClient.isConfigured()
                     && rateLimiter.tryAcquire(GeminiRateLimiter.Priority.LOW)) {
                 Optional<String> aiLine = generateGroundedAiLine(ball);
                 if (aiLine.isPresent()) {
@@ -186,7 +191,7 @@ public class CommentaryService {
             } else {
                 line = renderTemplate(ball);
                 templateCount.incrementAndGet();
-                path = "template";
+                path = inCooldown ? "template_cooldown" : (!hasListeners ? "template_idle" : "template");
             }
 
             try {
@@ -259,7 +264,15 @@ public class CommentaryService {
             }
             return Optional.of(cleaned);
         } catch (Exception ex) {
-            log.warn("Gemini commentary failed/timed out for seq={} ({}); using template", ball.seq(), ex.getMessage());
+            String msg = ex.getMessage() == null ? "" : ex.getMessage();
+            if (msg.contains("HTTP 429") || msg.contains("rate_limit")) {
+                long until = clockMs.getAsLong() + RATE_LIMIT_COOLDOWN_MS;
+                cooldownUntilMs.set(until);
+                log.warn("LLM HTTP 429 during commentary for seq={}; pausing AI commentary for {}s ({})",
+                        ball.seq(), RATE_LIMIT_COOLDOWN_MS / 1000L, msg);
+            } else {
+                log.warn("LLM commentary failed/timed out for seq={} ({}); using template", ball.seq(), msg);
+            }
             return Optional.empty();
         }
     }

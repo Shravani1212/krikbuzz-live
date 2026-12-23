@@ -70,7 +70,7 @@ A real-time cricket match centre built for mobile and desktop fans: ball-by-ball
 
 - **Backend:** Java 21, Spring Boot 3.3.5 (Web, Security, Data JPA, Validation, WebSocket), Flyway, PostgreSQL, HikariCP, JJWT, BCrypt, Java 21 virtual threads (`wsSendExecutor`), Tomcat gzip response compression.
 - **Frontend:** React `18.3.1`, Vite `5.4.11`, TypeScript `5.6.3`, Tailwind CSS `3.4.15`, `vite-plugin-pwa` `0.21.2` (Workbox service worker), native WebSocket (`useMatchSocket`), Barlow Condensed & Barlow typography, inline SVG assets (`PlayerAvatar`, `TeamCrest`, `PitchGraphic`), synthesized Web Audio API sound effects.
-- **AI:** Google Gemini REST API (`gemini-2.0-flash` default; override via `GEMINI_MODEL`) with a shared priority token bucket (`GeminiRateLimiter`) and deterministic local fallbacks for commentary, innings summaries, moderation, and Ask routing.
+- **AI:** Groq OpenAI-compatible API (`llama-3.1-8b-instant` default via `LLM_PROVIDER=groq`; optional Gemini fallback via `LLM_PROVIDER=gemini`) with a shared priority token bucket (`GeminiRateLimiter`), idle-skip when no WS fans are connected, a 60s `429` cooldown on commentary, and deterministic local fallbacks for commentary, innings summaries, moderation, and Ask routing.
 - **PWA, Wicket Alerts & Voice Ask:** `vite-plugin-pwa` offline scorecard, opt-in browser/SW wicket notifications (`useWicketAlerts`), and Web Speech API voice input + answer read-aloud inside `AskChatbotWidget`.
 - **Testing & Tooling:** JUnit 5 / Mockito / Spring MockMvc (**84** backend tests across 20 test classes), `esbuild` + Node unit tests for frontend stats, `scripts/loadtest.js` (50-client WS load test), `scripts/contract-tests/run.js` (live contract suite), Docker (`backend/Dockerfile`).
 
@@ -146,9 +146,13 @@ Defaults to `VITE_API_URL=http://localhost:8081` and `VITE_WS_URL=ws://localhost
 | `ADMIN_EMAIL` | Yes | *(empty)* | Authoritative seeded admin login email |
 | `ADMIN_PASSWORD` | **Yes** | *(empty)* | Authoritative seeded admin password (fail-fast outside `local`/`test`) |
 | `CORS_ORIGINS` | Yes | `http://localhost:5173,http://localhost:3000` | Comma-separated allowed HTTP & WS origins (trailing slashes stripped) |
-| `GEMINI_API_KEY` | No | *(empty)* | Optional Gemini API key (app falls back cleanly if unset) |
-| `GEMINI_MODEL` | No | `gemini-2.0-flash` | Gemini model name (e.g. set to `gemini-3.5-flash-lite` if your key requires it) |
-| `GEMINI_MAX_RPM` | No | `10` | Shared Gemini rate-limit budget (requests/min) |
+| `LLM_PROVIDER` | No | `groq` | Active LLM provider (`groq` or `gemini`) |
+| `GROQ_API_KEY` | No | *(empty)* | Groq API key (no default; falls back cleanly if unset) |
+| `GROQ_MODEL` | No | `llama-3.1-8b-instant` | Groq model name |
+| `GROQ_BASE_URL` | No | `https://api.groq.com/openai/v1/chat/completions` | OpenAI-compatible chat completions endpoint |
+| `GEMINI_API_KEY` | No | *(empty)* | Optional Gemini key (used when `LLM_PROVIDER=gemini`) |
+| `GEMINI_MODEL` | No | `gemini-2.0-flash` | Gemini model name (when `LLM_PROVIDER=gemini`) |
+| `GEMINI_MAX_RPM` | No | `10` | Shared LLM rate-limit budget (requests/min) |
 | `COMMENTARY_AI_EVERY_N` | No | `4` | Call Gemini for every Nth ball (plus high-impact deliveries; `0` = high-impact only) |
 | `COMMENTARY_MAX_AGE_MS` | No | `10000` | Drop queued commentary jobs older than this to template |
 | `COMMENTARY_QUEUE_CAPACITY` | No | `64` | Bounded async commentary queue size |

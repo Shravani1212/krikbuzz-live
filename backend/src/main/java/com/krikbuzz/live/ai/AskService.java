@@ -135,14 +135,14 @@ public class AskService {
     private final MatchRepository matchRepository;
     private final BallRepository ballRepository;
     private final ScoreboardService scoreboardService;
-    private final GeminiClient geminiClient;
+    private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
 
     public AskService(MatchRepository matchRepository,
                       BallRepository ballRepository,
                       ScoreboardService scoreboardService,
-                      GeminiClient geminiClient,
+                      LlmClient geminiClient,
                       GeminiRateLimiter rateLimiter,
                       ObjectMapper objectMapper) {
         this.matchRepository = matchRepository;

@@ -3,5 +3,9 @@ app:
     jwt-secret: test-only-not-a-real-secret-key-0123456789abcdef
     admin-email: test-admin@example.test
     admin-password: test-only-admin-password
+  llm:
+    provider: groq
+  groq:
+    api-key: ""
   gemini:
     api-key: ""

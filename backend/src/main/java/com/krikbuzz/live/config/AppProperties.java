@@ -16,7 +16,9 @@ public record AppProperties(
         WebSocket websocket,
         Commentary commentary,
         Retention retention,
-        Redis redis
+        Redis redis,
+        Llm llm,
+        Groq groq
 ) {
     @ConstructorBinding
     public AppProperties {
@@ -32,6 +34,19 @@ public record AppProperties(
         if (redis == null) {
             redis = new Redis(false, "redis://localhost:6379", "krikbuzz:match:");
         }
+        if (llm == null) {
+            llm = new Llm("groq");
+        }
+        if (groq == null) {
+            groq = new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions");
+        }
+    }
+
+    public AppProperties(Database database, Security security, Cors cors,
+                         Gemini gemini, Simulator simulator, WebSocket websocket,
+                         Commentary commentary, Retention retention, Redis redis) {
+        this(database, security, cors, gemini, simulator, websocket, commentary, retention, redis,
+                new Llm("groq"), new Groq("", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1/chat/completions"));
     }
 
     public AppProperties(Database database, Security security, Cors cors,
@@ -204,6 +219,25 @@ public record AppProperties(
         public Redis {
             if (url == null || url.isBlank()) url = "redis://localhost:6379";
             if (channelPrefix == null || channelPrefix.isBlank()) channelPrefix = "krikbuzz:match:";
+        }
+    }
+
+    public record Llm(String provider) {
+        @ConstructorBinding
+        public Llm {
+            if (provider == null || provider.isBlank()) provider = "groq";
+        }
+    }
+
+    public record Groq(
+            String apiKey,
+            String model,
+            String baseUrl
+    ) {
+        @ConstructorBinding
+        public Groq {
+            if (model == null || model.isBlank()) model = "llama-3.1-8b-instant";
+            if (baseUrl == null || baseUrl.isBlank()) baseUrl = "https://api.groq.com/openai/v1/chat/completions";
         }
     }
 }

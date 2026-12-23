@@ -79,18 +79,18 @@ public class ModerationService {
             "homeaddressis", "doxxing"
     );
 
-    private final GeminiClient geminiClient;
+    private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public ModerationService(GeminiClient geminiClient, GeminiRateLimiter rateLimiter, ObjectMapper objectMapper) {
+    public ModerationService(LlmClient geminiClient, GeminiRateLimiter rateLimiter, ObjectMapper objectMapper) {
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
     }
 
-    public ModerationService(GeminiClient geminiClient, ObjectMapper objectMapper) {
+    public ModerationService(LlmClient geminiClient, ObjectMapper objectMapper) {
         this(geminiClient, null, objectMapper);
     }
 

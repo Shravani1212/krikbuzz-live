@@ -54,7 +54,8 @@ class CommentaryServiceTest {
     void persistsAttachesAndBroadcastsValidAiCommentary() throws Exception {
         BallRepository repo = mock(BallRepository.class);
         MatchHub hub = mock(MatchHub.class);
-        GeminiClient gemini = mock(GeminiClient.class);
+        when(hub.connectedCount("demo")).thenReturn(1);
+        LlmClient gemini = mock(LlmClient.class);
         when(gemini.isConfigured()).thenReturn(true);
         when(gemini.generateText(anyString(), anyString(), any()))
                 .thenReturn("Kohli crunches Starc for 4 runs, moving the score to 24/1.");
@@ -83,7 +84,8 @@ class CommentaryServiceTest {
     void rejectsUngroundedNumberOrOverlongOutputAndDropsStaleAndQueueFullToTemplate() throws Exception {
         BallRepository repo = mock(BallRepository.class);
         MatchHub hub = mock(MatchHub.class);
-        GeminiClient gemini = mock(GeminiClient.class);
+        when(hub.connectedCount("demo")).thenReturn(1);
+        LlmClient gemini = mock(LlmClient.class);
         when(gemini.isConfigured()).thenReturn(true);
         // Invents "99" which is not in the ball/scoreboard data
         when(gemini.generateText(anyString(), anyString(), any()))
@@ -120,5 +122,44 @@ class CommentaryServiceTest {
         saturated.enqueue("demo", ball(5, 4, ExtraType.NONE, true, 4, false));
         assertEquals(1, saturated.templateCount());
         assertEquals(1, saturated.rejectedCount());
+    }
+
+    @Test
+    void skipsLlmWhenNoClientsConnectedAndApplies60sCooldownOn429() throws Exception {
+        BallRepository repo = mock(BallRepository.class);
+        MatchHub hub = mock(MatchHub.class);
+        LlmClient llm = mock(LlmClient.class);
+        when(llm.isConfigured()).thenReturn(true);
+        AtomicLong clock = new AtomicLong(10_000L);
+
+        CommentaryService svc = new CommentaryService(
+                repo, hub, llm, new GeminiRateLimiter(10, 2, clock::get),
+                objectMapper, Runnable::run, 4, 10_000L, clock::get);
+
+        // No connected listeners -> skip LLM completely
+        when(hub.connectedCount("demo")).thenReturn(0);
+        svc.enqueue("demo", ball(1, 4, ExtraType.NONE, true, 1, false));
+        verify(llm, never()).generateText(anyString(), anyString(), any());
+        assertEquals(1, svc.templateCount());
+
+        // Listener connects; LLM returns HTTP 429 -> triggers 60s cooldown
+        when(hub.connectedCount("demo")).thenReturn(1);
+        when(llm.generateText(anyString(), anyString(), any()))
+                .thenThrow(new RuntimeException("Groq HTTP 429 (rate_limit_exceeded): Rate limit reached"));
+        svc.enqueue("demo", ball(2, 6, ExtraType.NONE, true, 2, false));
+        verify(llm, times(1)).generateText(anyString(), anyString(), any());
+
+        // 5 seconds later: still in cooldown -> skips LLM
+        clock.addAndGet(5_000L);
+        svc.enqueue("demo", ball(3, 4, ExtraType.NONE, true, 3, false));
+        verify(llm, times(1)).generateText(anyString(), anyString(), any());
+
+        // 61 seconds after 429: cooldown expired -> resumes calling LLM
+        clock.addAndGet(61_000L);
+        doReturn("Kohli hammers Starc for 6 runs, score 24/1.")
+                .when(llm).generateText(anyString(), anyString(), any());
+        svc.enqueue("demo", ball(4, 6, ExtraType.NONE, true, 4, false));
+        verify(llm, times(2)).generateText(anyString(), anyString(), any());
+        assertEquals(1, svc.aiCount());
     }
 }

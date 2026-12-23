@@ -35,7 +35,7 @@ public class InningsSummaryService {
 
     private final BallRepository ballRepository;
     private final InningsSummaryRepository summaryRepository;
-    private final GeminiClient geminiClient;
+    private final LlmClient geminiClient;
     private final GeminiRateLimiter rateLimiter;
     private final MatchHub matchHub;
     private final ObjectMapper objectMapper;
@@ -44,7 +44,7 @@ public class InningsSummaryService {
     @Autowired
     public InningsSummaryService(BallRepository ballRepository,
                                  InningsSummaryRepository summaryRepository,
-                                 GeminiClient geminiClient,
+                                 LlmClient geminiClient,
                                  GeminiRateLimiter rateLimiter,
                                  MatchHub matchHub,
                                  ObjectMapper objectMapper,
