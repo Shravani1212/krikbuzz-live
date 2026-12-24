@@ -1,12 +1,15 @@
-package com.krikbuzz.live.chat;
+package com.krikbuzz.live.chat.service;
+
+import com.krikbuzz.live.chat.entity.ChatMessage;
+import com.krikbuzz.live.chat.repository.ChatMessageRepository;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.ai.ModerationService;
-import com.krikbuzz.live.auth.JwtService;
-import com.krikbuzz.live.auth.Role;
-import com.krikbuzz.live.common.ApiException;
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.ai.service.ModerationService;
+import com.krikbuzz.live.auth.service.JwtService;
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.common.exception.ApiException;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import com.krikbuzz.live.ws.MatchHub;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

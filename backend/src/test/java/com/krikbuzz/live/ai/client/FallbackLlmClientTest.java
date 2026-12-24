@@ -1,4 +1,6 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.client;
+
+import com.krikbuzz.live.ai.service.LlmStartupCheck;
 
 import org.junit.jupiter.api.Test;
 

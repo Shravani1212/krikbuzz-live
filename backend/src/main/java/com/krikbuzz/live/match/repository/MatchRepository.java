@@ -1,4 +1,6 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.repository;
+
+import com.krikbuzz.live.match.entity.Match;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,4 +1,6 @@
-package com.krikbuzz.live.prediction;
+package com.krikbuzz.live.prediction.repository;
+
+import com.krikbuzz.live.prediction.entity.Prediction;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;

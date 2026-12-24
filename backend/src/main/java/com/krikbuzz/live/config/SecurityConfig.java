@@ -1,8 +1,8 @@
 package com.krikbuzz.live.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.auth.JwtAuthFilter;
-import com.krikbuzz.live.common.ErrorResponse;
+import com.krikbuzz.live.auth.security.JwtAuthFilter;
+import com.krikbuzz.live.common.dto.ErrorResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;

@@ -1,8 +1,8 @@
 package com.krikbuzz.live.config;
 
-import com.krikbuzz.live.auth.Role;
-import com.krikbuzz.live.auth.User;
-import com.krikbuzz.live.auth.UserRepository;
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.auth.entity.User;
+import com.krikbuzz.live.auth.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

@@ -1,4 +1,4 @@
-package com.krikbuzz.live.prediction;
+package com.krikbuzz.live.prediction.entity;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 

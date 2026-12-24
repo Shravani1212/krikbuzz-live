@@ -1,4 +1,4 @@
-package com.krikbuzz.live.simulator;
+package com.krikbuzz.live.simulator.service;
 
 import com.krikbuzz.live.config.AppProperties;
 import jakarta.annotation.PreDestroy;

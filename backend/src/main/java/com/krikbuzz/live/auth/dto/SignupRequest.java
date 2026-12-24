@@ -1,4 +1,4 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.Email;

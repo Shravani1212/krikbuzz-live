@@ -1,9 +1,9 @@
-package com.krikbuzz.live.simulator;
+package com.krikbuzz.live.simulator.service;
 
 import com.krikbuzz.live.config.AppProperties;
-import com.krikbuzz.live.match.BallRepository;
-import com.krikbuzz.live.match.Match;
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.match.repository.BallRepository;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

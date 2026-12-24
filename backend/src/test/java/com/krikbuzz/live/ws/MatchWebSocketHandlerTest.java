@@ -1,6 +1,6 @@
 package com.krikbuzz.live.ws;
 
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;

@@ -1,6 +1,12 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.service;
 
-import com.krikbuzz.live.common.ApiException;
+import com.krikbuzz.live.auth.dto.LoginRequest;
+import com.krikbuzz.live.auth.dto.SignupRequest;
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.auth.entity.User;
+import com.krikbuzz.live.auth.repository.UserRepository;
+
+import com.krikbuzz.live.common.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;

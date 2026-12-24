@@ -1,4 +1,7 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.controller;
+
+import com.krikbuzz.live.ai.dto.AskRequest;
+import com.krikbuzz.live.ai.service.AskService;
 
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;

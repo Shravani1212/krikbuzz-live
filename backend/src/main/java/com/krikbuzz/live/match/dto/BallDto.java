@@ -1,4 +1,7 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.dto;
+
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.service.ScoreboardService;
 
 import java.time.Instant;
 

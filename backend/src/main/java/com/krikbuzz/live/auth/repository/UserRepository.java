@@ -1,4 +1,7 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.repository;
+
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.auth.entity.User;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

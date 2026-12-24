@@ -1,4 +1,6 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.security;
+
+import com.krikbuzz.live.auth.service.JwtService;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

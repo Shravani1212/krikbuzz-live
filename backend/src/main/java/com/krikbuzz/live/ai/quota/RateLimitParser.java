@@ -1,4 +1,4 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.quota;
 
 import java.net.http.HttpHeaders;
 import java.util.Locale;

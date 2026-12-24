@@ -1,4 +1,4 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.client;
 
 /**
  * Thrown by LLM clients when HTTP 429 is returned, carrying parsed limit metadata (RPD/RPM)

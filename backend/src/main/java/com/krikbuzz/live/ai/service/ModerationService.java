@@ -1,4 +1,9 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.service;
+
+import com.krikbuzz.live.ai.client.LlmClient;
+import com.krikbuzz.live.ai.client.TaskRoutingLlmClient;
+import com.krikbuzz.live.ai.quota.GeminiRateLimiter;
+import com.krikbuzz.live.ai.quota.LlmBudget;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -108,10 +113,10 @@ public class ModerationService {
         this(geminiClient, null, null, objectMapper, System::currentTimeMillis);
     }
 
-    ModerationService(LlmClient geminiClient,
-                      LlmBudget llmBudget,
-                      ObjectMapper objectMapper,
-                      java.util.function.LongSupplier clockMs) {
+    public ModerationService(LlmClient geminiClient,
+                             LlmBudget llmBudget,
+                             ObjectMapper objectMapper,
+                             java.util.function.LongSupplier clockMs) {
         this(geminiClient, null, llmBudget, objectMapper, clockMs);
     }
 

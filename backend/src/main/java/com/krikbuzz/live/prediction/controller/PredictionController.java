@@ -1,7 +1,10 @@
-package com.krikbuzz.live.prediction;
+package com.krikbuzz.live.prediction.controller;
 
-import com.krikbuzz.live.auth.JwtService;
-import com.krikbuzz.live.common.ApiException;
+import com.krikbuzz.live.prediction.dto.PredictionRequest;
+import com.krikbuzz.live.prediction.service.PredictionService;
+
+import com.krikbuzz.live.auth.service.JwtService;
+import com.krikbuzz.live.common.exception.ApiException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

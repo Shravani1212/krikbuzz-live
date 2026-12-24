@@ -1,4 +1,4 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.entity;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 

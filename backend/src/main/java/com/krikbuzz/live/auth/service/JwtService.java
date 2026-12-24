@@ -1,4 +1,7 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.service;
+
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.auth.entity.User;
 
 import com.krikbuzz.live.config.AppProperties;
 import io.jsonwebtoken.Claims;

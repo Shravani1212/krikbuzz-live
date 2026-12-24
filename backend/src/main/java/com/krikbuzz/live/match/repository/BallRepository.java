@@ -1,4 +1,7 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.repository;
+
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.ExtraType;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

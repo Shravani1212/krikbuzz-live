@@ -1,4 +1,7 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.client;
+
+import com.krikbuzz.live.ai.quota.ModelQuotaRegistry;
+import com.krikbuzz.live.ai.quota.RateLimitParser;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,12 +77,12 @@ public class GroqClient implements LlmClient {
         this(objectMapper, apiKey, model, endpointUrl, null, System::currentTimeMillis);
     }
 
-    GroqClient(ObjectMapper objectMapper,
-               String apiKey,
-               String model,
-               String endpointUrl,
-               ModelQuotaRegistry quotaRegistry,
-               LongSupplier clockMs) {
+    public GroqClient(ObjectMapper objectMapper,
+                      String apiKey,
+                      String model,
+                      String endpointUrl,
+                      ModelQuotaRegistry quotaRegistry,
+                      LongSupplier clockMs) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = model == null || model.isBlank() ? DEFAULT_MODEL : model.trim();

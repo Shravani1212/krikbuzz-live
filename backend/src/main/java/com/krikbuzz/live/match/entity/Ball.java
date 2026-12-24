@@ -1,4 +1,4 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.entity;
 
 import jakarta.persistence.*;
 

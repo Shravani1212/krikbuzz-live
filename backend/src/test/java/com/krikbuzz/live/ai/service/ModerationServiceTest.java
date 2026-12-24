@@ -1,4 +1,6 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.service;
+
+import com.krikbuzz.live.ai.client.GeminiClient;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

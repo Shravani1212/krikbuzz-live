@@ -1,4 +1,10 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.service;
+
+import com.krikbuzz.live.ai.client.FallbackLlmClient;
+import com.krikbuzz.live.ai.client.GeminiClient;
+import com.krikbuzz.live.ai.client.GroqClient;
+import com.krikbuzz.live.ai.client.LlmClient;
+import com.krikbuzz.live.ai.client.TaskRoutingLlmClient;
 
 import com.krikbuzz.live.config.AppProperties;
 import jakarta.annotation.PreDestroy;
@@ -45,7 +51,7 @@ public class LlmStartupCheck implements ApplicationRunner {
         );
     }
 
-    LlmStartupCheck(LlmClient llmClient) {
+    public LlmStartupCheck(LlmClient llmClient) {
         this(llmClient, DEFAULT_DELAY_SECONDS, Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS));
     }
 
@@ -70,15 +76,15 @@ public class LlmStartupCheck implements ApplicationRunner {
         scheduler.shutdownNow();
     }
 
-    int delaySeconds() {
+    public int delaySeconds() {
         return delaySeconds;
     }
 
-    Duration timeout() {
+    public Duration timeout() {
         return timeout;
     }
 
-    void runSelfCheck() {
+    public void runSelfCheck() {
         if (llmClient instanceof TaskRoutingLlmClient routing) {
             for (TaskRoutingLlmClient.NamedProvider p : routing.uniqueProviders()) {
                 checkOne(p.name(), p.client());

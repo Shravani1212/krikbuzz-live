@@ -1,9 +1,9 @@
 package com.krikbuzz.live.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.auth.JwtService;
-import com.krikbuzz.live.auth.Role;
-import com.krikbuzz.live.auth.User;
+import com.krikbuzz.live.auth.service.JwtService;
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.auth.entity.User;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;

@@ -1,4 +1,4 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.quota;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

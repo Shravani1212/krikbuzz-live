@@ -1,4 +1,8 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.client;
+
+import com.krikbuzz.live.ai.quota.LlmBudget;
+import com.krikbuzz.live.ai.quota.ModelQuotaRegistry;
+import com.krikbuzz.live.ai.quota.RateLimitParser;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,7 +63,7 @@ public class TaskRoutingLlmClient implements LlmClient {
         this.clockMs = clockMs;
     }
 
-    List<NamedProvider> uniqueProviders() {
+    public List<NamedProvider> uniqueProviders() {
         return allUniqueProviders;
     }
 

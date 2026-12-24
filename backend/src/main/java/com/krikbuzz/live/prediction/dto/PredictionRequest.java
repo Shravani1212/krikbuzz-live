@@ -1,4 +1,4 @@
-package com.krikbuzz.live.prediction;
+package com.krikbuzz.live.prediction.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

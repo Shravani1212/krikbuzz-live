@@ -1,8 +1,13 @@
-package com.krikbuzz.live.simulator;
+package com.krikbuzz.live.simulator.service;
+
+import com.krikbuzz.live.match.controller.*;
+import com.krikbuzz.live.match.dto.*;
+import com.krikbuzz.live.match.entity.*;
+import com.krikbuzz.live.match.repository.*;
+import com.krikbuzz.live.match.service.*;
 
 import com.krikbuzz.live.config.AppProperties;
-import com.krikbuzz.live.match.*;
-import com.krikbuzz.live.prediction.PredictionService;
+import com.krikbuzz.live.prediction.service.PredictionService;
 import com.krikbuzz.live.ws.MatchHub;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;

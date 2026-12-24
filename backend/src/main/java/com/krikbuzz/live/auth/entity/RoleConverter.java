@@ -1,4 +1,4 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.entity;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;

@@ -1,4 +1,7 @@
-package com.krikbuzz.live.match;
+package com.krikbuzz.live.match.service;
+
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.entity.ExtraType;
 
 import org.junit.jupiter.api.Test;
 

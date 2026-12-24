@@ -1,4 +1,6 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.repository;
+
+import com.krikbuzz.live.ai.entity.InningsSummary;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

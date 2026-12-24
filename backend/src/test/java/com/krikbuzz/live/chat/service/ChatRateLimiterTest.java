@@ -1,4 +1,4 @@
-package com.krikbuzz.live.chat;
+package com.krikbuzz.live.chat.service;
 
 import org.junit.jupiter.api.Test;
 

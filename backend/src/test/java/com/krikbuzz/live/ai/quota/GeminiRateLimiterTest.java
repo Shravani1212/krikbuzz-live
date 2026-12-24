@@ -1,4 +1,4 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.quota;
 
 import org.junit.jupiter.api.Test;
 

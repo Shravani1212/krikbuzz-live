@@ -1,7 +1,12 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.service;
+
+import com.krikbuzz.live.ai.client.GeminiClient;
+import com.krikbuzz.live.ai.entity.InningsSummary;
+import com.krikbuzz.live.ai.quota.GeminiRateLimiter;
+import com.krikbuzz.live.ai.repository.InningsSummaryRepository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.BallRepository;
+import com.krikbuzz.live.match.repository.BallRepository;
 import com.krikbuzz.live.ws.MatchHub;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

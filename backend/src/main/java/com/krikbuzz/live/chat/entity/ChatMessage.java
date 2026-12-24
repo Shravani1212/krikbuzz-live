@@ -1,4 +1,4 @@
-package com.krikbuzz.live.chat;
+package com.krikbuzz.live.chat.entity;
 
 import jakarta.persistence.*;
 

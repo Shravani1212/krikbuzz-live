@@ -1,6 +1,6 @@
 package com.krikbuzz.live.ws;
 
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

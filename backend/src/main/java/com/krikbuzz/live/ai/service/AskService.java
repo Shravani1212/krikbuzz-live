@@ -1,9 +1,18 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.service;
+
+import com.krikbuzz.live.ai.client.LlmClient;
+import com.krikbuzz.live.ai.client.TaskRoutingLlmClient;
+import com.krikbuzz.live.ai.quota.GeminiRateLimiter;
+import com.krikbuzz.live.ai.quota.LlmBudget;
+import com.krikbuzz.live.match.controller.*;
+import com.krikbuzz.live.match.dto.*;
+import com.krikbuzz.live.match.entity.*;
+import com.krikbuzz.live.match.repository.*;
+import com.krikbuzz.live.match.service.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.common.ApiException;
-import com.krikbuzz.live.match.*;
+import com.krikbuzz.live.common.exception.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -169,13 +178,13 @@ public class AskService {
                 objectMapper, System::currentTimeMillis);
     }
 
-    AskService(MatchRepository matchRepository,
-            BallRepository ballRepository,
-            ScoreboardService scoreboardService,
-            LlmClient geminiClient,
-            LlmBudget llmBudget,
-            ObjectMapper objectMapper,
-            java.util.function.LongSupplier clockMs) {
+    public AskService(MatchRepository matchRepository,
+                      BallRepository ballRepository,
+                      ScoreboardService scoreboardService,
+                      LlmClient geminiClient,
+                      LlmBudget llmBudget,
+                      ObjectMapper objectMapper,
+                      java.util.function.LongSupplier clockMs) {
         this(matchRepository, ballRepository, scoreboardService, geminiClient, null, llmBudget, objectMapper, clockMs);
     }
 

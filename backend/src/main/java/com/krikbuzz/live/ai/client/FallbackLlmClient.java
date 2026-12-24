@@ -1,4 +1,6 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.client;
+
+import com.krikbuzz.live.ai.quota.RateLimitParser;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,7 +80,7 @@ public class FallbackLlmClient implements LlmClient {
         return callWithFallback(client -> client.generateText(systemInstruction, userPrompt, timeout));
     }
 
-    List<NamedProvider> providers() {
+    public List<NamedProvider> providers() {
         List<NamedProvider> out = new ArrayList<>(providers.size());
         for (ProviderSlot slot : providers) {
             out.add(new NamedProvider(slot.name, slot.client));

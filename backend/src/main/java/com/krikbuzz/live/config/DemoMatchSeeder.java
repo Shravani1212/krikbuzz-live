@@ -1,7 +1,7 @@
 package com.krikbuzz.live.config;
 
-import com.krikbuzz.live.match.Match;
-import com.krikbuzz.live.match.MatchRepository;
+import com.krikbuzz.live.match.entity.Match;
+import com.krikbuzz.live.match.repository.MatchRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

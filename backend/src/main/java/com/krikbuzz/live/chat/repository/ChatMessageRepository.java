@@ -1,4 +1,6 @@
-package com.krikbuzz.live.chat;
+package com.krikbuzz.live.chat.repository;
+
+import com.krikbuzz.live.chat.entity.ChatMessage;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

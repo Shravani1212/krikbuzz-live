@@ -1,4 +1,6 @@
-package com.krikbuzz.live.common;
+package com.krikbuzz.live.common.exception;
+
+import com.krikbuzz.live.common.dto.ErrorResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;

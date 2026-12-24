@@ -1,8 +1,8 @@
 package com.krikbuzz.live.config;
 
-import com.krikbuzz.live.auth.Role;
-import com.krikbuzz.live.auth.User;
-import com.krikbuzz.live.auth.UserRepository;
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.auth.entity.User;
+import com.krikbuzz.live.auth.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

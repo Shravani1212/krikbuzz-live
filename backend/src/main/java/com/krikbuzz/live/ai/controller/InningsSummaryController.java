@@ -1,4 +1,6 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.controller;
+
+import com.krikbuzz.live.ai.service.InningsSummaryService;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

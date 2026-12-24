@@ -1,4 +1,4 @@
-package com.krikbuzz.live.common;
+package com.krikbuzz.live.common.exception;
 
 import org.springframework.http.HttpStatus;
 

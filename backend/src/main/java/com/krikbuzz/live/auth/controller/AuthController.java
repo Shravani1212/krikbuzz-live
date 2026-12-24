@@ -1,4 +1,8 @@
-package com.krikbuzz.live.auth;
+package com.krikbuzz.live.auth.controller;
+
+import com.krikbuzz.live.auth.dto.LoginRequest;
+import com.krikbuzz.live.auth.dto.SignupRequest;
+import com.krikbuzz.live.auth.service.AuthService;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

@@ -41,7 +41,26 @@ flowchart LR
 
 ---
 
-## 2. Data Model (`V1__init.sql`)
+## 2. Backend Package Structure (Feature + Layer)
+
+Each domain package is split into clean Java/Spring layers (`controller`, `service`, `repository`, `entity`, `dto`, plus `security`, `client`, `quota`, and `exception`):
+
+```text
+com.krikbuzz.live/
+├── auth/        controller, service, security (JwtAuthFilter), repository, entity, dto
+├── match/       controller, service (MatchService, ScoreboardService, MatchSnapshotStore), repository, entity, dto
+├── prediction/  controller, service, repository, entity, dto
+├── chat/        controller, service (ChatService, ChatRateLimiter), repository, entity, dto
+├── simulator/   controller, service (BallSimulator, SimulatorScheduler, BallRetentionService)
+├── ai/          controller, service, repository, entity, dto, client (Groq/Gemini/routing), quota (LlmBudget/ModelQuotaRegistry)
+├── common/      controller (HealthController), dto (ErrorResponse), exception (ApiException, GlobalExceptionHandler)
+├── ws/          MatchHub, MatchWebSocketHandler, MatchEventBus, RedisMatchEventBus, RedisPubSubConfig
+└── config/      AppProperties, SecurityConfig, SecurityPropertiesValidator, AdminSeeder, DemoMatchSeeder, AsyncConfig, DatabaseUrlConfig, ReplayConnectionGuard, RequestBodySizeLimitFilter, WebSocketConfig
+```
+
+---
+
+## 3. Data Model (`V1__init.sql`)
 
 | Table | Purpose | Key Constraints & Indexes |
 |---|---|---|

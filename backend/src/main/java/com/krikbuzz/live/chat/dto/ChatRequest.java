@@ -1,4 +1,4 @@
-package com.krikbuzz.live.chat;
+package com.krikbuzz.live.chat.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

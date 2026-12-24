@@ -1,9 +1,11 @@
-package com.krikbuzz.live.chat;
+package com.krikbuzz.live.chat.controller;
 
-import com.krikbuzz.live.auth.JwtService;
-import com.krikbuzz.live.auth.Role;
-import com.krikbuzz.live.common.ApiException;
-import com.krikbuzz.live.common.GlobalExceptionHandler;
+import com.krikbuzz.live.chat.service.ChatService;
+
+import com.krikbuzz.live.auth.service.JwtService;
+import com.krikbuzz.live.auth.entity.Role;
+import com.krikbuzz.live.common.exception.ApiException;
+import com.krikbuzz.live.common.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;

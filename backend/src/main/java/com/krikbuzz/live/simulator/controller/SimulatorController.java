@@ -1,6 +1,8 @@
-package com.krikbuzz.live.simulator;
+package com.krikbuzz.live.simulator.controller;
 
-import com.krikbuzz.live.match.BallDto;
+import com.krikbuzz.live.simulator.service.BallSimulator;
+
+import com.krikbuzz.live.match.dto.BallDto;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;

@@ -1,12 +1,17 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.service;
+
+import com.krikbuzz.live.ai.client.GeminiClient;
+import com.krikbuzz.live.ai.client.LlmClient;
+import com.krikbuzz.live.ai.quota.GeminiRateLimiter;
+import com.krikbuzz.live.ai.quota.LlmBudget;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.match.Ball;
-import com.krikbuzz.live.match.BallDto;
-import com.krikbuzz.live.match.BallRepository;
-import com.krikbuzz.live.match.ExtraType;
-import com.krikbuzz.live.match.ScoreboardService;
+import com.krikbuzz.live.match.entity.Ball;
+import com.krikbuzz.live.match.dto.BallDto;
+import com.krikbuzz.live.match.repository.BallRepository;
+import com.krikbuzz.live.match.entity.ExtraType;
+import com.krikbuzz.live.match.service.ScoreboardService;
 import com.krikbuzz.live.ws.MatchHub;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

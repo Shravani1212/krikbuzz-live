@@ -1,4 +1,4 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,7 +39,7 @@ public class GeminiClient implements LlmClient {
         );
     }
 
-    GeminiClient(ObjectMapper objectMapper, String apiKey, String model, String baseUrl) {
+    public GeminiClient(ObjectMapper objectMapper, String apiKey, String model, String baseUrl) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = model == null || model.isBlank() ? "gemini-2.0-flash" : model.trim();

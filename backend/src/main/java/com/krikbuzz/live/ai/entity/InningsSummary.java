@@ -1,4 +1,4 @@
-package com.krikbuzz.live.ai;
+package com.krikbuzz.live.ai.entity;
 
 import jakarta.persistence.*;
 

@@ -1,7 +1,7 @@
 package com.krikbuzz.live.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.krikbuzz.live.common.ErrorResponse;
+import com.krikbuzz.live.common.dto.ErrorResponse;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
