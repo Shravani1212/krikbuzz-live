@@ -60,8 +60,8 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
                    COALESCE(SUM(CASE WHEN b.runsBatter = 4 THEN 1 ELSE 0 END), 0) AS fours,
                    COALESCE(SUM(CASE WHEN b.runsBatter = 6 THEN 1 ELSE 0 END), 0) AS sixes,
                    COALESCE(SUM(b.extras), 0) AS extras,
-                   COALESCE(SUM(CASE WHEN b.extraType = com.krikbuzz.live.match.ExtraType.WIDE THEN 1 ELSE 0 END), 0) AS wides,
-                   COALESCE(SUM(CASE WHEN b.extraType = com.krikbuzz.live.match.ExtraType.NO_BALL THEN 1 ELSE 0 END), 0) AS noBalls
+                   COALESCE(SUM(CASE WHEN b.extraType = com.krikbuzz.live.match.entity.ExtraType.WIDE THEN 1 ELSE 0 END), 0) AS wides,
+                   COALESCE(SUM(CASE WHEN b.extraType = com.krikbuzz.live.match.entity.ExtraType.NO_BALL THEN 1 ELSE 0 END), 0) AS noBalls
             FROM Ball b
             WHERE b.matchId = :matchId
               AND b.gameNumber = :gameNumber
@@ -75,7 +75,7 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
     @Query("""
             SELECT b.batter AS player,
                    COALESCE(SUM(b.runsBatter), 0) AS runs,
-                   COALESCE(SUM(CASE WHEN b.extraType <> com.krikbuzz.live.match.ExtraType.WIDE THEN 1 ELSE 0 END), 0) AS balls
+                   COALESCE(SUM(CASE WHEN b.extraType <> com.krikbuzz.live.match.entity.ExtraType.WIDE THEN 1 ELSE 0 END), 0) AS balls
             FROM Ball b
             WHERE b.matchId = :matchId
               AND b.gameNumber = :gameNumber
